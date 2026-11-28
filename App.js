@@ -1178,7 +1178,7 @@ export default function App() {
                             mostrarAviso('Pedido cargado', 'Los productos de este pedido se añadieron a tu carrito.');
                           }}
                         >
-                          <Text style={styles.textoBoton}>🔄 VOLVER A PEDIR</Text 
+                          <Text style={styles.textoBoton}>🔄 VOLVER A PEDIR</Text>
                                               </TouchableOpacity>
                       )}
                     </View>
