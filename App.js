@@ -168,7 +168,7 @@ export default function App() {
     iniciarOneSignalWeb({ ...usuario, rol: rol || usuario.rol || 'cliente' });
     if (usuario.foto_url) setFotoPerfil(usuario.foto_url);
     cargarTodoUsuario();
-    const t = setInterval(cargarTodoUsuario, 5000);
+    const t = setInterval(cargarTodoUsuario, 2000);
     return () => clearInterval(t);
   }, [usuario?.id, rol, modoClienteRider]);
 
@@ -1040,52 +1040,53 @@ export default function App() {
                 <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay pedidos en esta sección.</Text></View>
               ) : (
                                 listaFiltrada.map(p => {
-                  const esDel = p.tipo_entrega === 'DELIVERY';
-                  let etiquetaEstado = p.estado || 'Pendiente';
-                  let detallePaso = 'Esperando confirmación del local...';
+                                    const esDel = p.tipo_entrega === 'DELIVERY';
+                  const estRaw = String(p.estado || 'Pendiente').trim();
+                  const estLow = estRaw.toLowerCase();
+                  const riderLow = String(p.estado_rider || '').trim().toLowerCase();
+
+                  let etiquetaEstado = '⏳ Pendiente';
+                  let detallePaso = '1/6 • Esperando que el local acepte tu pedido';
                   let pasoActual = 1;
 
-                  if (p.estado === 'Pendiente') {
-                    etiquetaEstado = '⏳ Pendiente';
-                    detallePaso = '1/6 • Esperando que el local acepte tu pedido';
-                    pasoActual = 1;
-                  } else if (p.estado === 'Aceptado por el local') {
-                    etiquetaEstado = '✅ Aceptado por el local';
-                    detallePaso = '2/6 • El local confirmó tu pedido';
-                    pasoActual = 2;
-                  } else if (p.estado === 'En preparación') {
-                    etiquetaEstado = '🍳 En preparación';
-                    detallePaso = '3/6 • Estamos preparando tu pedido en cocina';
-                    pasoActual = 3;
-                  } else if (p.estado === 'Listo' && p.estado_rider !== 'En camino' && p.estado_rider !== 'En la puerta') {
-                    etiquetaEstado = esDel ? '🛵 Listo para recoger por Rider' : '🛍️ Listo para recojo en local';
-                    detallePaso = esDel ? '4/6 • Esperando que un Rider recoja tu pedido' : '4/4 • ¡Ya puedes pasar a recogerlo al local!';
-                    pasoActual = 4;
-                  } else if (p.estado_rider === 'En la puerta' || p.estado === 'En la puerta') {
-                    etiquetaEstado = '🔔 ¡El Rider está en tu puerta!';
-                    detallePaso = '6/6 • Sal a recibir tu pedido y confirma recepción';
-                    pasoActual = 6;
-                  } else if (p.estado === 'En camino' || p.estado_rider === 'En camino') {
-                    etiquetaEstado = '🚀 En camino';
-                    detallePaso = `5/6 • ${p.rider_nombre || 'Tu Rider'} va hacia tu dirección`;
-                    pasoActual = 5;
-                  } else if (p.estado === 'Completado') {
-                    etiquetaEstado = '✅ Pedido entregado';
-                    detallePaso = p.recibido_cliente ? '★ Puntos acreditados en tu cuenta' : 'Entregado';
-                    pasoActual = 6;
-                  } else if (p.estado === 'Cancelado') {
+                  if (estLow === 'cancelado') {
                     etiquetaEstado = '❌ Pedido cancelado';
                     detallePaso = 'Este pedido fue cancelado';
                     pasoActual = 0;
+                  } else if (estLow === 'completado') {
+                    etiquetaEstado = '✅ Pedido entregado';
+                    detallePaso = p.recibido_cliente ? '★ Puntos acreditados en tu cuenta' : 'Entregado';
+                    pasoActual = 6;
+                  } else if (riderLow.includes('puerta') || estLow.includes('puerta') || riderLow.includes('lleg')) {
+                    etiquetaEstado = '🔔 Tu pedido está en la puerta';
+                    detallePaso = '6/6 • Sal a recibirlo y pulsa "Pedido recibido"';
+                    pasoActual = 6;
+                  } else if (riderLow.includes('camino') || estLow.includes('camino')) {
+                    etiquetaEstado = '🚀 En camino';
+                    detallePaso = `5/6 • ${p.rider_nombre || 'El repartidor'} recogió tu pedido y va hacia ti`;
+                    pasoActual = 5;
+                  } else if (estLow.includes('listo')) {
+                    etiquetaEstado = esDel ? '🛵 Listo por recoger' : '🛍️ Listo para recoger en local';
+                    detallePaso = esDel ? '4/6 • Esperando que el repartidor recoja tu pedido' : '4/4 • ¡Ya puedes recoger tu pedido en el local!';
+                    pasoActual = 4;
+                  } else if (estLow.includes('preparaci')) {
+                    etiquetaEstado = '🍳 Tu pedido en preparación';
+                    detallePaso = '3/6 • Estamos preparando tu pedido en cocina';
+                    pasoActual = 3;
+                  } else if (estLow.includes('aceptado') || estLow.includes('proceso')) {
+                    etiquetaEstado = '✅ Pedido aceptado';
+                    detallePaso = '2/6 • El local aceptó tu pedido';
+                    pasoActual = 2;
                   }
 
-                  const puedeConfirmarRecepcion = !p.recibido_cliente && p.estado !== 'Pendiente' && p.estado !== 'Cancelado' && (
-                    p.estado_rider === 'En la puerta' ||
-                    p.estado === 'En camino' ||
-                    p.estado_rider === 'En camino' ||
-                    p.estado === 'Listo' ||
-                    p.estado === 'Completado'
+                  const puedeConfirmarRecepcion = !p.recibido_cliente && estLow !== 'cancelado' && (
+                    riderLow.includes('puerta') ||
+                    estLow.includes('puerta') ||
+                    riderLow.includes('camino') ||
+                    estLow.includes('camino') ||
+                    (!esDel && estLow.includes('listo'))
                   );
+                
 
                   const puntosEstimados = Math.floor(Number(p.subtotal || p.total || 0) * 10);
 
