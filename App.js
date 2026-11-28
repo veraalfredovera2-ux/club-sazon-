@@ -1039,63 +1039,152 @@ export default function App() {
               {listaFiltrada.length === 0 ? (
                 <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay pedidos en esta sección.</Text></View>
               ) : (
-                listaFiltrada.map(p => (
-                  <View
-                    key={p.id}
-                    style={[
-                      styles.tarjetaPedido,
-                      p.estado === 'Completado' && { borderColor: '#16A34A' },
-                      p.estado === 'Cancelado' && { borderColor: '#991B1B' },
-                      p.estado_rider === 'En la puerta' && !p.recibido_cliente && { borderColor: DORADO, borderWidth: 2 }
-                    ]}
-                  >
-                                                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                      <Text style={styles.nombreProducto}>{p.numero_pedido}</Text>
-                      <View style={[
-                        styles.estadoPedido,
-                        p.estado === 'Completado' && { backgroundColor: '#14532D', borderColor: '#22C55E' },
-                        p.estado === 'Cancelado' && { backgroundColor: '#450A0A', borderColor: '#EF4444' }
-                      ]}>
-                        <Text style={styles.textoEstado}>
-                          {p.estado === 'Completado' ? '✅ Pedido completado' : p.estado === 'Cancelado' ? '❌ Pedido cancelado' : p.estado}
-                        </Text>
+                                listaFiltrada.map(p => {
+                  const esDel = p.tipo_entrega === 'DELIVERY';
+                  let etiquetaEstado = p.estado || 'Pendiente';
+                  let detallePaso = 'Esperando confirmación del local...';
+                  let pasoActual = 1;
+
+                  if (p.estado === 'Pendiente') {
+                    etiquetaEstado = '⏳ Pendiente';
+                    detallePaso = '1/6 • Esperando que el local acepte tu pedido';
+                    pasoActual = 1;
+                  } else if (p.estado === 'Aceptado por el local') {
+                    etiquetaEstado = '✅ Aceptado por el local';
+                    detallePaso = '2/6 • El local confirmó tu pedido';
+                    pasoActual = 2;
+                  } else if (p.estado === 'En preparación') {
+                    etiquetaEstado = '🍳 En preparación';
+                    detallePaso = '3/6 • Estamos preparando tu pedido en cocina';
+                    pasoActual = 3;
+                  } else if (p.estado === 'Listo' && p.estado_rider !== 'En camino' && p.estado_rider !== 'En la puerta') {
+                    etiquetaEstado = esDel ? '🛵 Listo para recoger por Rider' : '🛍️ Listo para recojo en local';
+                    detallePaso = esDel ? '4/6 • Esperando que un Rider recoja tu pedido' : '4/4 • ¡Ya puedes pasar a recogerlo al local!';
+                    pasoActual = 4;
+                  } else if (p.estado_rider === 'En la puerta' || p.estado === 'En la puerta') {
+                    etiquetaEstado = '🔔 ¡El Rider está en tu puerta!';
+                    detallePaso = '6/6 • Sal a recibir tu pedido y confirma recepción';
+                    pasoActual = 6;
+                  } else if (p.estado === 'En camino' || p.estado_rider === 'En camino') {
+                    etiquetaEstado = '🚀 En camino';
+                    detallePaso = `5/6 • ${p.rider_nombre || 'Tu Rider'} va hacia tu dirección`;
+                    pasoActual = 5;
+                  } else if (p.estado === 'Completado') {
+                    etiquetaEstado = '✅ Pedido entregado';
+                    detallePaso = p.recibido_cliente ? '★ Puntos acreditados en tu cuenta' : 'Entregado';
+                    pasoActual = 6;
+                  } else if (p.estado === 'Cancelado') {
+                    etiquetaEstado = '❌ Pedido cancelado';
+                    detallePaso = 'Este pedido fue cancelado';
+                    pasoActual = 0;
+                  }
+
+                  const puedeConfirmarRecepcion = !p.recibido_cliente && p.estado !== 'Pendiente' && p.estado !== 'Cancelado' && (
+                    p.estado_rider === 'En la puerta' ||
+                    p.estado === 'En camino' ||
+                    p.estado_rider === 'En camino' ||
+                    p.estado === 'Listo' ||
+                    p.estado === 'Completado'
+                  );
+
+                  const puntosEstimados = Math.floor(Number(p.subtotal || p.total || 0) * 10);
+
+                  return (
+                    <View
+                      key={p.id}
+                      style={[
+                        styles.tarjetaPedido,
+                        p.estado === 'Completado' && { borderColor: '#16A34A' },
+                        p.estado === 'Cancelado' && { borderColor: '#991B1B' },
+                        (p.estado_rider === 'En la puerta' || p.estado === 'En camino') && !p.recibido_cliente && { borderColor: DORADO, borderWidth: 2 }
+                      ]}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <Text style={styles.nombreProducto}>{p.numero_pedido}</Text>
+                        <View style={[
+                          styles.estadoPedido,
+                          p.estado === 'Completado' && { backgroundColor: '#14532D', borderColor: '#22C55E' },
+                          p.estado === 'Cancelado' && { backgroundColor: '#450A0A', borderColor: '#EF4444' },
+                          p.estado !== 'Completado' && p.estado !== 'Cancelado' && { backgroundColor: '#1E1B0B', borderColor: DORADO }
+                        ]}>
+                          <Text style={[styles.textoEstado, p.estado !== 'Completado' && p.estado !== 'Cancelado' && { color: DORADO }]}>
+                            {etiquetaEstado}
+                          </Text>
+                        </View>
                       </View>
+
+                      {p.estado !== 'Cancelado' && (
+                        <View style={{ backgroundColor: '#0B0C10', borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: BORDE }}>
+                          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginBottom: 6 }}>{detallePaso}</Text>
+                          <View style={{ flexDirection: 'row', gap: 4 }}>
+                            {new Array(1, 2, 3, 4, 5, 6).map(n => (
+                              <View
+                                key={n}
+                                style={{
+                                  flex: 1,
+                                  height: 6,
+                                  borderRadius: 3,
+                                  backgroundColor: n <= pasoActual ? (pasoActual === 6 ? '#22C55E' : DORADO) : '#262633'
+                                }}
+                              />
+                            ))}
+                          </View>
+                        </View>
+                      )}
+
+                      <Text style={styles.descripcionPedido}>{new Date(p.creado_en).toLocaleString()}</Text>
+                      {(p.pedido_detalles || []).map(d => (
+                        <Text key={d.id} style={styles.descripcionPedido}>• {d.cantidad}x {d.nombre_producto}</Text>
+                      ))}
+                      {!!p.rider_nombre && (
+                        <Text style={[styles.descripcionPedido, { color: '#93C5FD', fontWeight: '800', marginTop: 4 }]}>
+                          🛵 Rider: {p.rider_nombre} • {p.estado_rider || p.estado}
+                        </Text>
+                      )}
+                      <Text style={styles.totalPedidoTexto}>Total: S/ {Number(p.total).toFixed(2)} ({p.metodo_pago})</Text>
+
+                      {p.recibido_cliente && (
+                        <View style={{ backgroundColor: '#0E2417', borderWidth: 1, borderColor: '#16A34A', borderRadius: 10, padding: 8, marginTop: 8 }}>
+                          <Text style={{ color: '#86EFAC', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
+                            ★ Pedido recibido • +{puntosEstimados} puntos acreditados
+                          </Text>
+                        </View>
+                      )}
+
+                      {puedeConfirmarRecepcion && (
+                        <TouchableOpacity
+                          style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 10 }]}
+                          onPress={() => clienteConfirmaRecepcion(p)}
+                          disabled={cargando}
+                        >
+                          <Text style={styles.textoBoton}>✅ PEDIDO RECIBIDO (+{puntosEstimados} PTS)</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {(p.estado === 'Completado' || p.estado === 'Cancelado') && (p.pedido_detalles || []).length > 0 && (
+                        <TouchableOpacity
+                          style={[styles.boton, { backgroundColor: '#1E293B', marginTop: 8 }]}
+                          onPress={() => {
+                            const itemsReorden = (p.pedido_detalles || []).map(d => ({
+                              id: d.producto_id || d.id,
+                              nombre: d.nombre_producto,
+                              precio: Number(d.precio_unitario || 0),
+                              cantidad: Number(d.cantidad || 1),
+                              es_promo: !d.producto_id,
+                              imagen_url: ''
+                            }));
+                            setCarrito(itemsReorden);
+                            setVista('carrito');
+                            mostrarAviso('Pedido cargado', 'Los productos de este pedido se añadieron a tu carrito.');
+                          }}
+                        >
+                          <Text style={styles.textoBoton}>🔄 VOLVER A PEDIR</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
-                    <Text style={styles.descripcionPedido}>{new Date(p.creado_en).toLocaleString()}</Text>
-                    {p.estado_rider === 'En la puerta' && !p.recibido_cliente && (
-                      <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12, marginTop: 4 }}>🛵 ¡REPARTIDOR EN LA PUERTA!</Text>
-                    )}
-                    {(p.pedido_detalles || []).map(d => (
-                      <Text key={d.id} style={styles.descripcionPedido}>• {d.cantidad}x {d.nombre_producto}</Text>
-                    ))}
-                    {!!p.rider_nombre && <Text style={[styles.descripcionPedido, { color: '#93C5FD', fontWeight: '800' }]}>Repartidor: {p.rider_nombre} ({p.estado_rider})</Text>}
-                    <Text style={styles.totalPedidoTexto}>Total: S/ {Number(p.total).toFixed(2)} ({p.metodo_pago})</Text>
-                    {(p.estado_rider === 'En la puerta' || p.estado === 'En camino' || (p.tipo_entrega !== 'DELIVERY' && p.estado === 'Listo')) && !p.recibido_cliente && (
-                      <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 10 }]} onPress={() => clienteConfirmaRecepcion(p)} disabled={cargando}>
-                        <Text style={styles.textoBoton}>✅ PEDIDO RECIBIDO (ACREDITAR PUNTOS)</Text>
-                      </TouchableOpacity>
-                    )}
-                    {(p.estado === 'Completado' || p.estado === 'Cancelado') && (p.pedido_detalles || []).length > 0 && (
-                      <TouchableOpacity
-                        style={[styles.boton, { backgroundColor: '#1E293B', marginTop: 8 }]}
-                        onPress={() => {
-                          const itemsReorden = (p.pedido_detalles || []).map(d => ({
-                            id: d.producto_id || d.id,
-                            nombre: d.nombre_producto,
-                            precio: Number(d.precio_unitario || 0),
-                            cantidad: Number(d.cantidad || 1),
-                            es_promo: !d.producto_id,
-                            imagen_url: ''
-                          }));
-                          setCarrito(itemsReorden);
-                          setVista('carrito');
-                          mostrarAviso('Pedido cargado', 'Los productos de este pedido se añadieron a tu carrito.');
-                        }}
-                      >
-                        <Text style={styles.textoBoton}>🔄 VOLVER A PEDIR</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  );
+                })
+
                 ))
               )}
             </View>
