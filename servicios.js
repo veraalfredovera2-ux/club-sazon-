@@ -55,18 +55,22 @@ export const limpiarTelefono = (tel) => {
 async function apiSupabase(ruta, metodo = 'GET', cuerpo = null) {
   const opciones = {
     method: metodo,
-    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      Pragma: 'no-cache',
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
       Prefer: 'return=representation'
     }
   };
+  if (metodo === 'GET') {
+    opciones.cache = 'no-store';
+  }
+  if (cuerpo) opciones.body = JSON.stringify(cuerpo);
+  const urlFinal = metodo === 'GET'
+    ? `${SUPABASE_URL}/rest/v1/${ruta}${ruta.includes('?') ? '&' : '?'}_t=${Date.now()}`
+    : `${SUPABASE_URL}/rest/v1/${ruta}`;
+  const res = await fetch(urlFinal, opciones);
   
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
   const texto = await res.text();
   let datos = {};
   try {
