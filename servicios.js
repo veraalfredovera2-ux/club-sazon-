@@ -66,13 +66,8 @@ async function apiSupabase(ruta, metodo = 'GET', cuerpo = null) {
     opciones.cache = 'no-store';
   }
   if (cuerpo) opciones.body = JSON.stringify(cuerpo);
-  const urlFinal = metodo === 'GET'
-    ? `${SUPABASE_URL}/rest/v1/${ruta}${ruta.includes('?') ? '&' : '?'}_t=${Date.now()}`
-    : `${SUPABASE_URL}/rest/v1/${ruta}`;
-  const res = await fetch(urlFinal, opciones);
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
   
-  const texto = await res.text();
-  let datos = {};
   try {
     datos = texto ? JSON.parse(texto) : [];
   } catch (e) {
