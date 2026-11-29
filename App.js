@@ -15,7 +15,7 @@ import {
   categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
   obtenerDatosCliente, obtenerPedidosAdmin, registrarUsuario, ingresarUsuario, actualizarFotoPerfilNube,
   crearNuevoPedido, actualizarEstadoPedidoAdmin, confirmarRecepcionYDarPuntos, cancelarPedidoYDescontar,
-  canjearRecompensaCliente, subirImagenGaleria, verificarEstadoLocalPeru, obtenerHoraPeru
+  canjearRecompensaCliente, subirImagenGaleria, verificarEstadoLocalPeru, obtenerHoraPeru, estaDentroRangoMinutos
 } from './servicios';
 
 function DegradadoOscuroCard() {
@@ -543,15 +543,22 @@ export default function App() {
   ];
 
   const listaCatsCliente = ['Todas', ...(Array.isArray(cfgPagos.categorias_lista) ? cfgPagos.categorias_lista : categorias.filter(c => c !== 'Todas'))];
-    const peruNow = obtenerHoraPeru();
-  const [hDia, mDia] = String(cfgPagos.turno_dia_inicio || '06:00').split(':').map(Number);
-  const [hNoche, mNoche] = String(cfgPagos.turno_noche_inicio || '18:00').split(':').map(Number);
-  const minDia = (isNaN(hDia) ? 6 : hDia) * 60 + (isNaN(mDia) ? 0 : mDia);
-  const minNoche = (isNaN(hNoche) ? 18 : hNoche) * 60 + (isNaN(mNoche) ? 0 : mNoche);
-  const esTurnoDia = minDia <= minNoche
-    ? (peruNow.totalMinutos >= minDia && peruNow.totalMinutos < minNoche)
-    : (peruNow.totalMinutos >= minDia || peruNow.totalMinutos < minNoche);
-  const turnoActual = esTurnoDia ? 'Día' : 'Noche';
+      const peruNow = obtenerHoraPeru();
+  const enTurnoDia = estaDentroRangoMinutos(
+    peruNow.totalMinutos,
+    cfgPagos.turno_dia_apertura || '06:00 AM',
+    cfgPagos.turno_dia_cierre || '12:00 PM',
+    6 * 60,
+    12 * 60
+  );
+  const enTurnoNoche = estaDentroRangoMinutos(
+    peruNow.totalMinutos,
+    cfgPagos.turno_noche_apertura || '07:00 PM',
+    cfgPagos.turno_noche_cierre || '12:00 AM',
+    19 * 60,
+    0
+  );
+  const turnoActual = enTurnoDia ? 'Día' : enTurnoNoche ? 'Noche' : 'Día';
 
   const prodPorTurno = catalogo.filter(p => {
     const t = (p.turno || 'Ambos').trim();
@@ -690,8 +697,9 @@ export default function App() {
             <Text style={styles.titulo}>MENÚ DE PRODUCTOS</Text>
             <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 8 }}>
                             {turnoActual === 'Día'
-                ? `☀️ Horario Turno Día (${cfgPagos.turno_dia_inicio || '06:00'} - ${cfgPagos.turno_noche_inicio || '18:00'} Perú)`
-                : `🌙 Horario Turno Noche (${cfgPagos.turno_noche_inicio || '18:00'} - ${cfgPagos.turno_dia_inicio || '06:00'} Perú)`}
+                                ? `☀️ Turno Día (${cfgPagos.turno_dia_apertura || '06:00 AM'} - ${cfgPagos.turno_dia_cierre || '12:00 PM'} Perú)`
+                : `🌙 Turno Noche (${cfgPagos.turno_noche_apertura || '07:00 PM'} - ${cfgPagos.turno_noche_cierre || '12:00 AM'} Perú)`}
+
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.listaCategorias}>
               {listaCatsCliente.map(c => (
