@@ -871,35 +871,74 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
           </TouchableOpacity>
         </View>
       )}
-                                                                                                                                                {sec === 'config' && (
+                                                                                                                                                {sec === 'config' && 
+                                                                                                                                                        {sec === 'config' && (
         <View style={styles.tarjetaPedido}>
           <Text style={styles.nombreProducto}>ESTADO Y HORARIO DEL LOCAL</Text>
           <TouchableOpacity
             style={[styles.boton, { backgroundColor: cfg.local_cerrado ? '#991B1B' : '#16A34A', marginBottom: 12 }]}
             onPress={async () => {
-              const nuevoEstadoCerrado = !cfg.local_cerrado;
-              const cfgActualizada = { ...cfg, local_cerrado: nuevoEstadoCerrado };
-              setCfg(cfgActualizada);
-              await guardarConfigPagos(cfgActualizada);
-              await recargar();
-              mostrarAviso(
-                nuevoEstadoCerrado ? 'Local cerrado' : 'Local abierto',
-                nuevoEstadoCerrado ? 'Los clientes ahora verán el local cerrado en tiempo real.' : 'El local está abierto y recibiendo pedidos al instante.'
-              );
+              try {
+                const nuevoEstadoCerrado = !cfg.local_cerrado;
+                const cfgActualizada = { ...cfg, local_cerrado: nuevoEstadoCerrado };
+                setCfg(cfgActualizada);
+                await guardarConfigPagos(cfgActualizada);
+                await recargar();
+                mostrarAviso(
+                  nuevoEstadoCerrado ? 'Local cerrado' : 'Local abierto',
+                  nuevoEstadoCerrado ? 'Los clientes ahora verán el local cerrado en tiempo real.' : 'El local está abierto y recibiendo pedidos al instante.'
+                );
+              } catch (e) { mostrarAviso('Error al guardar', e.message); }
             }}
           >
             <Text style={styles.textoBoton}>{cfg.local_cerrado ? '🔴 LOCAL CERRADO (TOCA PARA ABRIR)' : '🟢 LOCAL ABIERTO (TOCA PARA CERRAR)'}</Text>
           </TouchableOpacity>
 
-          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>Horario de atención (visible para el cliente):</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>Horario de atención del local (Hora Perú 24h, ej. 12:00 y 23:00):</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Hora apertura:</Text>
-              <TextInput style={[styles.campo, { marginBottom: 0 }]} placeholder="Ej. 12:00" placeholderTextColor="#6B7280" value={String(cfg.hora_apertura || '12:00')} onChangeText={v => setCfg({ ...cfg, hora_apertura: v })} />
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="12:00"
+                placeholderTextColor="#6B7280"
+                value={cfg.hora_apertura !== undefined ? String(cfg.hora_apertura) : ''}
+                onChangeText={v => setCfg({ ...cfg, hora_apertura: v })}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Hora cierre:</Text>
-              <TextInput style={[styles.campo, { marginBottom: 0 }]} placeholder="Ej. 23:00" placeholderTextColor="#6B7280" value={String(cfg.hora_cierre || '23:00')} onChangeText={v => setCfg({ ...cfg, hora_cierre: v })} />
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="23:00"
+                placeholderTextColor="#6B7280"
+                value={cfg.hora_cierre !== undefined ? String(cfg.hora_cierre) : ''}
+                onChangeText={v => setCfg({ ...cfg, hora_cierre: v })}
+              />
+            </View>
+          </View>
+
+          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>Horario de Turnos del Menú (☀️ Día / 🌙 Noche):</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Inicio Turno Día:</Text>
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="06:00"
+                placeholderTextColor="#6B7280"
+                value={cfg.turno_dia_inicio !== undefined ? String(cfg.turno_dia_inicio) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_dia_inicio: v })}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Inicio Turno Noche:</Text>
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="18:00"
+                placeholderTextColor="#6B7280"
+                value={cfg.turno_noche_inicio !== undefined ? String(cfg.turno_noche_inicio) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_noche_inicio: v })}
+              />
             </View>
           </View>
 
@@ -907,17 +946,26 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
           <TouchableOpacity style={[styles.boton, { backgroundColor: '#0284C7', marginBottom: 8 }]} onPress={capturarGpsLocal}>
             <Text style={styles.textoBoton}>📍 USAR MI UBICACIÓN ACTUAL COMO LOCAL</Text>
           </TouchableOpacity>
-          <TextInput style={styles.campo} placeholder="Latitud local" placeholderTextColor="#6B7280" value={String(cfg.local_lat)} onChangeText={v => setCfg({ ...cfg, local_lat: v })} />
-          <TextInput style={styles.campo} placeholder="Longitud local" placeholderTextColor="#6B7280" value={String(cfg.local_lng)} onChangeText={v => setCfg({ ...cfg, local_lng: v })} />
-          <TextInput style={styles.campo} placeholder="Tarifa base delivery (S/)" placeholderTextColor="#6B7280" keyboardType="decimal-pad" value={String(cfg.tarifa_base)} onChangeText={v => setCfg({ ...cfg, tarifa_base: v })} />
-          <TextInput style={styles.campo} placeholder="Costo por kilómetro adicional (S/)" placeholderTextColor="#6B7280" keyboardType="decimal-pad" value={String(cfg.tarifa_km)} onChangeText={v => setCfg({ ...cfg, tarifa_km: v })} />
+          <TextInput style={styles.campo} placeholder="Latitud local" placeholderTextColor="#6B7280" value={cfg.local_lat !== undefined ? String(cfg.local_lat) : ''} onChangeText={v => setCfg({ ...cfg, local_lat: v })} />
+          <TextInput style={styles.campo} placeholder="Longitud local" placeholderTextColor="#6B7280" value={cfg.local_lng !== undefined ? String(cfg.local_lng) : ''} onChangeText={v => setCfg({ ...cfg, local_lng: v })} />
+          <TextInput style={styles.campo} placeholder="Tarifa base delivery (S/)" placeholderTextColor="#6B7280" keyboardType="decimal-pad" value={cfg.tarifa_base !== undefined ? String(cfg.tarifa_base) : ''} onChangeText={v => setCfg({ ...cfg, tarifa_base: v })} />
+          <TextInput style={styles.campo} placeholder="Costo por kilómetro adicional (S/)" placeholderTextColor="#6B7280" keyboardType="decimal-pad" value={cfg.tarifa_km !== undefined ? String(cfg.tarifa_km) : ''} onChangeText={v => setCfg({ ...cfg, tarifa_km: v })} />
           <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginTop: 4, marginBottom: 4 }}>Puntos regalo al repartidor (ej. 10):</Text>
-          <TextInput style={styles.campo} placeholder="Puntos regalo al repartidor (ej. 10)" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(cfg.puntos_rider ?? '10')} onChangeText={v => setCfg({ ...cfg, puntos_rider: v })} />
-          <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Horario y configuración del negocio actualizados.'); }}>
+          <TextInput style={styles.campo} placeholder="Puntos regalo al repartidor (ej. 10)" placeholderTextColor="#6B7280" keyboardType="numeric" value={cfg.puntos_rider !== undefined ? String(cfg.puntos_rider) : ''} onChangeText={v => setCfg({ ...cfg, puntos_rider: v })} />
+          <TouchableOpacity
+            style={styles.boton}
+            onPress={async () => {
+              try {
+                await guardarConfigPagos(cfg);
+                await recargar();
+                mostrarAviso('✅ Configuración guardada', 'El horario del local, turnos y tarifas se actualizaron en tiempo real para todos los clientes.');
+              } catch (e) { mostrarAviso('Error al guardar', e.message); }
+            }}
+          >
             <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN DEL NEGOCIO</Text>
           </TouchableOpacity>
         </View>
       )}
     </ScrollView>
   );
-}
+                                          }
