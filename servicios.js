@@ -367,21 +367,38 @@ export async function cambiarClaveClienteAdmin(id, nuevaClave) {
 }
 
 export async function obtenerDatosCliente(clienteId) {
+  const safeGet = async (ruta) => {
+    try {
+      const r = await apiSupabase(ruta);
+      return Array.isArray(r) ? r : [];
+    } catch (e) {
+      return [];
+    }
+  };
+
   const [perfs, hist, peds, canjes] = await Promise.all([
-    apiSupabase(`perfiles?select=puntos,foto_url&id=eq.${clienteId}&limit=1`),
-    apiSupabase(`historial_puntos?select=*&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=30`),
-    apiSupabase(`pedidos?select=*,pedido_detalles(*)&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=50`),
-    apiSupabase(`canjes?select=*,recompensas(titulo,puntos_requeridos)&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=30`)
+    safeGet(`perfiles?select=*&id=eq.${clienteId}&limit=1`),
+    safeGet(`historial_puntos?select=*&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=30`),
+    safeGet(`pedidos?select=*,pedido_detalles(*)&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=50`),
+    safeGet(`canjes?select=*,recompensas(titulo,puntos_requeridos)&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=30`)
   ]);
-  const perfil = Array.isArray(perfs) && perfs.length > 0 ? perfs.at(0) : {};
+
+  let listaPedidos = peds;
+  if (listaPedidos.length === 0) {
+    const pedsSinJoin = await safeGet(`pedidos?select=*&cliente_id=eq.${clienteId}&order=creado_en.desc&limit=50`);
+    listaPedidos = pedsSinJoin;
+  }
+
+  const perfil = perfs.length > 0 ? perfs.at(0) : {};
   return {
     puntos: Number(perfil.puntos || 0),
     foto_url: perfil.foto_url || null,
-    historial: Array.isArray(hist) ? hist : [],
-    pedidos: Array.isArray(peds) ? peds : [],
-    canjes: Array.isArray(canjes) ? canjes : []
+    historial: hist,
+    pedidos: listaPedidos,
+    canjes: canjes
   };
 }
+
 
 export async function obtenerPedidosAdmin() {
   const res = await apiSupabase('pedidos?select=*,perfiles(nombre_completo,telefono),pedido_detalles(*)&order=creado_en.desc&limit=250');
