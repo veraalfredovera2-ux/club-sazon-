@@ -872,7 +872,6 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
         </View>                                                 )}
 
       {sec === 'config' && (
-        
         <View style={styles.tarjetaPedido}>
           <Text style={styles.nombreProducto}>ESTADO Y HORARIO DEL LOCAL</Text>
           <TouchableOpacity
@@ -885,22 +884,28 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                 await guardarConfigPagos(cfgActualizada);
                 await recargar();
                 mostrarAviso(
-                  nuevoEstadoCerrado ? 'Local cerrado' : 'Local abierto',
-                  nuevoEstadoCerrado ? 'Los clientes ahora verán el local cerrado en tiempo real.' : 'El local está abierto y recibiendo pedidos al instante.'
+                  nuevoEstadoCerrado ? '🔴 Local cerrado manualmente' : '🟢 Local abierto',
+                  nuevoEstadoCerrado
+                    ? 'Aunque esté dentro del horario, los clientes verán el local CERRADO en tiempo real hasta que vuelvas a abrirlo.'
+                    : 'El local quedó ABIERTO y recibiendo pedidos según tu horario configurado.'
                 );
               } catch (e) { mostrarAviso('Error al guardar', e.message); }
             }}
           >
-            <Text style={styles.textoBoton}>{cfg.local_cerrado ? '🔴 LOCAL CERRADO (TOCA PARA ABRIR)' : '🟢 LOCAL ABIERTO (TOCA PARA CERRAR)'}</Text>
+            <Text style={styles.textoBoton}>
+              {cfg.local_cerrado ? '🔴 LOCAL CERRADO (TOCA PARA ABRIR)' : '🟢 LOCAL ABIERTO (TOCA PARA CERRAR)'}
+            </Text>
           </TouchableOpacity>
 
-          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>Horario de atención del local (Hora Perú 24h, ej. 12:00 y 23:00):</Text>
+          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>
+            Horario general del local (Formato 12h AM/PM, ej. 12:00 PM y 11:00 PM):
+          </Text>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Hora apertura:</Text>
               <TextInput
                 style={[styles.campo, { marginBottom: 0 }]}
-                placeholder="12:00"
+                placeholder="12:00 PM"
                 placeholderTextColor="#6B7280"
                 value={cfg.hora_apertura !== undefined ? String(cfg.hora_apertura) : ''}
                 onChangeText={v => setCfg({ ...cfg, hora_apertura: v })}
@@ -910,7 +915,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
               <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Hora cierre:</Text>
               <TextInput
                 style={[styles.campo, { marginBottom: 0 }]}
-                placeholder="23:00"
+                placeholder="11:00 PM"
                 placeholderTextColor="#6B7280"
                 value={cfg.hora_cierre !== undefined ? String(cfg.hora_cierre) : ''}
                 onChangeText={v => setCfg({ ...cfg, hora_cierre: v })}
@@ -918,26 +923,54 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
             </View>
           </View>
 
-          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>Horario de Turnos del Menú (☀️ Día / 🌙 Noche):</Text>
+          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>
+            ☀️ Turno Día (Apertura y Cierre — ej. 06:00 AM y 12:00 PM):
+          </Text>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Inicio Turno Día:</Text>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Apertura Día:</Text>
               <TextInput
                 style={[styles.campo, { marginBottom: 0 }]}
-                placeholder="06:00"
+                placeholder="06:00 AM"
                 placeholderTextColor="#6B7280"
-                value={cfg.turno_dia_inicio !== undefined ? String(cfg.turno_dia_inicio) : ''}
-                onChangeText={v => setCfg({ ...cfg, turno_dia_inicio: v })}
+                value={cfg.turno_dia_apertura !== undefined ? String(cfg.turno_dia_apertura) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_dia_apertura: v })}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Inicio Turno Noche:</Text>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Cierre Día:</Text>
               <TextInput
                 style={[styles.campo, { marginBottom: 0 }]}
-                placeholder="18:00"
+                placeholder="12:00 PM"
                 placeholderTextColor="#6B7280"
-                value={cfg.turno_noche_inicio !== undefined ? String(cfg.turno_noche_inicio) : ''}
-                onChangeText={v => setCfg({ ...cfg, turno_noche_inicio: v })}
+                value={cfg.turno_dia_cierre !== undefined ? String(cfg.turno_dia_cierre) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_dia_cierre: v })}
+              />
+            </View>
+          </View>
+
+          <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginBottom: 6 }}>
+            🌙 Turno Noche (Apertura y Cierre — ej. 07:00 PM y 12:00 AM):
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Apertura Noche:</Text>
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="07:00 PM"
+                placeholderTextColor="#6B7280"
+                value={cfg.turno_noche_apertura !== undefined ? String(cfg.turno_noche_apertura) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_noche_apertura: v })}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>Cierre Noche:</Text>
+              <TextInput
+                style={[styles.campo, { marginBottom: 0 }]}
+                placeholder="12:00 AM"
+                placeholderTextColor="#6B7280"
+                value={cfg.turno_noche_cierre !== undefined ? String(cfg.turno_noche_cierre) : ''}
+                onChangeText={v => setCfg({ ...cfg, turno_noche_cierre: v })}
               />
             </View>
           </View>
@@ -958,7 +991,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
               try {
                 await guardarConfigPagos(cfg);
                 await recargar();
-                mostrarAviso('✅ Configuración guardada', 'El horario del local, turnos y tarifas se actualizaron en tiempo real para todos los clientes.');
+                mostrarAviso('✅ Configuración guardada', 'El horario del local, turnos Día/Noche y tarifas se actualizaron en tiempo real.');
               } catch (e) { mostrarAviso('Error al guardar', e.message); }
             }}
           >
@@ -968,4 +1001,4 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
       )}
     </ScrollView>
   );
-                                          }
+}
