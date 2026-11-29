@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { enviarPushNativo } from './push';
 
-const SUPABASE_URL = 'https://' + 'pripxtsriyxhafevokjg' + '.supabase.co';
+const SUPABASE_URL = 'https://pripxtsriyxhafevokjg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
 
 export const categorias = [
@@ -14,16 +14,36 @@ export function obtenerHoraPeru() {
   const limaDate = new Date(ahoraUtc - 5 * 3600 * 1000);
   const horas = limaDate.getUTCHours();
   const minutos = limaDate.getUTCMinutes();
-  const texto = `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
+  const ampm = horas >= 12 ? 'PM' : 'AM';
+  const h12 = horas % 12 === 0 ? 12 : horas % 12;
+  const texto = `${String(h12).padStart(2, '0')}:${String(minutos).padStart(2, '0')} ${ampm}`;
   return { horas, minutos, totalMinutos: horas * 60 + minutos, texto };
 }
 
-function parsearMinutosHora(horaStr, defMin) {
-  const m = String(horaStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+export function parsearMinutosHora(horaStr, defMin) {
+  const limpia = String(horaStr || '').trim().toUpperCase();
+  const m = limpia.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM|A\.M\.|P\.M\.))?$/);
   if (!m) return defMin;
-  const h = Math.min(23, Math.max(0, Number(m.at(1))));
+  let h = Number(m.at(1));
   const min = Math.min(59, Math.max(0, Number(m.at(2))));
+  const periodo = m.at(3) || '';
+  if (periodo.startsWith('P')) {
+    if (h < 12) h += 12;
+  } else if (periodo.startsWith('A')) {
+    if (h === 12) h = 0;
+  }
+  h = Math.min(23, Math.max(0, h));
   return h * 60 + min;
+}
+
+export function estaDentroRangoMinutos(actualMin, inicioStr, finStr, defIni, defFin) {
+  const minAp = parsearMinutosHora(inicioStr, defIni);
+  const minCi = parsearMinutosHora(finStr, defFin);
+  if (minAp === minCi) return true;
+  if (minAp < minCi) {
+    return actualMin >= minAp && actualMin < minCi;
+  }
+  return actualMin >= minAp || actualMin < minCi;
 }
 
 export function verificarEstadoLocalPeru(cfg) {
@@ -31,15 +51,13 @@ export function verificarEstadoLocalPeru(cfg) {
   if (cfg?.local_cerrado) {
     return { cerrado: true, motivo: 'manual', horaPeru: peru.texto };
   }
-  const minAp = parsearMinutosHora(cfg?.hora_apertura || '12:00', 12 * 60);
-  const minCi = parsearMinutosHora(cfg?.hora_cierre || '23:00', 23 * 60);
-  const actual = peru.totalMinutos;
-  let dentroHorario = false;
-  if (minAp <= minCi) {
-    dentroHorario = actual >= minAp && actual < minCi;
-  } else {
-    dentroHorario = actual >= minAp || actual < minCi;
-  }
+  const dentroHorario = estaDentroRangoMinutos(
+    peru.totalMinutos,
+    cfg?.hora_apertura || '12:00 PM',
+    cfg?.hora_cierre || '11:00 PM',
+    12 * 60,
+    23 * 60
+  );
   return {
     cerrado: !dentroHorario,
     motivo: dentroHorario ? 'abierto' : 'horario',
@@ -59,25 +77,28 @@ async function apiSupabase(ruta, metodo = 'GET', cuerpo = null) {
       'Content-Type': 'application/json',
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
-      Prefer: 'return=representation'
+      Prefer: metodo === 'POST' ? 'return=representation' : 'return=minimal'
     }
   };
   if (metodo === 'GET') {
     opciones.cache = 'no-store';
   }
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
+  if (cuerpo) opciones.body = JSON.stringify(cuerpo);
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
   const texto = await res.text();
   let datos = [];
-  if (texto) {
+  if (texto && texto.trim().length > 0) {
     try {
       datos = JSON.parse(texto);
     } catch (e) {
-      throw new Error(`Servidor (${res.status}): ${texto.slice(0, 80)}`);
+      if (!res.ok) throw new Error(`Error del servidor (${res.status})`);
+      return [];
     }
   }
   if (!res.ok) throw new Error(datos.message || datos.error || `Error HTTP ${res.status}`);
   return datos;
 }
+
 export function extraerConfigDelivery(titularRaw) {
   const partes = String(titularRaw || 'Club Sazón').split('||DEL:');
   const titularLimpio = (partes.at(0) || 'Club Sazón').trim();
@@ -90,11 +111,13 @@ export function extraerConfigDelivery(titularRaw) {
     tarifa_km: '1.50',
     local_cerrado: false,
     puntos_rider: '10',
-    hora_apertura: '12:00',
-    hora_cierre: '23:00',
+    hora_apertura: '12:00 PM',
+    hora_cierre: '11:00 PM',
     categorias_lista: defCats,
-    turno_dia_inicio: '06:00',
-    turno_noche_inicio: '18:00'
+    turno_dia_apertura: '06:00 AM',
+    turno_dia_cierre: '12:00 PM',
+    turno_noche_apertura: '07:00 PM',
+    turno_noche_cierre: '12:00 AM'
   };
   if (partes.length < 2) return def;
   const nums = partes.at(1).split('|');
@@ -108,11 +131,13 @@ export function extraerConfigDelivery(titularRaw) {
     tarifa_km: nums.at(3) || def.tarifa_km,
     local_cerrado: nums.at(4) === '1',
     puntos_rider: nums.at(5) !== undefined ? String(nums.at(5)) : '10',
-    hora_apertura: nums.at(6) || '12:00',
-    hora_cierre: nums.at(7) || '23:00',
+    hora_apertura: nums.at(6) || '12:00 PM',
+    hora_cierre: nums.at(7) || '11:00 PM',
     categorias_lista: catsParsed.length > 0 ? catsParsed : defCats,
-    turno_dia_inicio: nums.at(9) || '06:00',
-    turno_noche_inicio: nums.at(10) || '18:00'
+    turno_dia_apertura: nums.at(9) || '06:00 AM',
+    turno_dia_cierre: nums.at(10) || '12:00 PM',
+    turno_noche_apertura: nums.at(11) || '07:00 PM',
+    turno_noche_cierre: nums.at(12) || '12:00 AM'
   };
 }
 
@@ -131,11 +156,13 @@ export async function guardarConfigPagos(cfg) {
   const catsStr = Array.isArray(cfg.categorias_lista) && cfg.categorias_lista.length > 0
     ? cfg.categorias_lista.map(c => String(c).replace(/[|~]/g, '').trim()).filter(Boolean).join('~')
     : categorias.filter(c => c !== 'Todas').join('~');
-  const ap = (cfg.hora_apertura || '12:00').trim();
-  const ci = (cfg.hora_cierre || '23:00').trim();
-  const tDia = (cfg.turno_dia_inicio || '06:00').trim();
-  const tNoche = (cfg.turno_noche_inicio || '18:00').trim();
-  const cadenaDelivery = `${cfg.titularLimpio || 'Club Sazón'}||DEL:${cfg.local_lat || '-12.069706'}|${cfg.local_lng || '-77.033827'}|${cfg.tarifa_base || '4.00'}|${cfg.tarifa_km || '1.50'}|${cfg.local_cerrado ? '1' : '0'}|${cfg.puntos_rider ?? '10'}|${ap}|${ci}|${catsStr}|${tDia}|${tNoche}`;
+  const ap = (cfg.hora_apertura || '12:00 PM').trim();
+  const ci = (cfg.hora_cierre || '11:00 PM').trim();
+  const tDiaAp = (cfg.turno_dia_apertura || '06:00 AM').trim();
+  const tDiaCi = (cfg.turno_dia_cierre || '12:00 PM').trim();
+  const tNocheAp = (cfg.turno_noche_apertura || '07:00 PM').trim();
+  const tNocheCi = (cfg.turno_noche_cierre || '12:00 AM').trim();
+  const cadenaDelivery = `${cfg.titularLimpio || 'Club Sazón'}||DEL:${cfg.local_lat || '-12.069706'}|${cfg.local_lng || '-77.033827'}|${cfg.tarifa_base || '4.00'}|${cfg.tarifa_km || '1.50'}|${cfg.local_cerrado ? '1' : '0'}|${cfg.puntos_rider ?? '10'}|${ap}|${ci}|${catsStr}|${tDiaAp}|${tDiaCi}|${tNocheAp}|${tNocheCi}`;
   const payload = {
     titular: cadenaDelivery,
     qr_yape: cfg.qr_yape || '',
