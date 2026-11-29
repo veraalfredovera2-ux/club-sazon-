@@ -65,15 +65,17 @@ async function apiSupabase(ruta, metodo = 'GET', cuerpo = null) {
   if (metodo === 'GET') {
     opciones.cache = 'no-store';
   }
-  if (cuerpo) opciones.body = JSON.stringify(cuerpo);
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
-  
-  try {
-    datos = texto ? JSON.parse(texto) : [];
-  } catch (e) {
-    throw new Error('Respuesta inválida del servidor.');
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
+  const texto = await res.text();
+  let datos = [];
+  if (texto) {
+    try {
+      datos = JSON.parse(texto);
+    } catch (e) {
+      throw new Error(`Servidor (${res.status}): ${texto.slice(0, 80)}`);
+    }
   }
-  if (!res.ok) throw new Error(datos.message || datos.error || 'Error en la base de datos.');
+  if (!res.ok) throw new Error(datos.message || datos.error || `Error HTTP ${res.status}`);
   return datos;
 }
 export function extraerConfigDelivery(titularRaw) {
