@@ -92,7 +92,9 @@ export function extraerConfigDelivery(titularRaw) {
     puntos_rider: '10',
     hora_apertura: '12:00',
     hora_cierre: '23:00',
-    categorias_lista: defCats
+    categorias_lista: defCats,
+    turno_dia_inicio: '06:00',
+    turno_noche_inicio: '18:00'
   };
   if (partes.length < 2) return def;
   const nums = partes.at(1).split('|');
@@ -108,7 +110,9 @@ export function extraerConfigDelivery(titularRaw) {
     puntos_rider: nums.at(5) !== undefined ? String(nums.at(5)) : '10',
     hora_apertura: nums.at(6) || '12:00',
     hora_cierre: nums.at(7) || '23:00',
-    categorias_lista: catsParsed.length > 0 ? catsParsed : defCats
+    categorias_lista: catsParsed.length > 0 ? catsParsed : defCats,
+    turno_dia_inicio: nums.at(9) || '06:00',
+    turno_noche_inicio: nums.at(10) || '18:00'
   };
 }
 
@@ -127,7 +131,11 @@ export async function guardarConfigPagos(cfg) {
   const catsStr = Array.isArray(cfg.categorias_lista) && cfg.categorias_lista.length > 0
     ? cfg.categorias_lista.map(c => String(c).replace(/[|~]/g, '').trim()).filter(Boolean).join('~')
     : categorias.filter(c => c !== 'Todas').join('~');
-  const cadenaDelivery = `${cfg.titularLimpio || 'Club Sazón'}||DEL:${cfg.local_lat || '-12.069706'}|${cfg.local_lng || '-77.033827'}|${cfg.tarifa_base || '4.00'}|${cfg.tarifa_km || '1.50'}|${cfg.local_cerrado ? '1' : '0'}|${cfg.puntos_rider ?? '10'}|${cfg.hora_apertura || '12:00'}|${cfg.hora_cierre || '23:00'}|${catsStr}`;
+  const ap = (cfg.hora_apertura || '12:00').trim();
+  const ci = (cfg.hora_cierre || '23:00').trim();
+  const tDia = (cfg.turno_dia_inicio || '06:00').trim();
+  const tNoche = (cfg.turno_noche_inicio || '18:00').trim();
+  const cadenaDelivery = `${cfg.titularLimpio || 'Club Sazón'}||DEL:${cfg.local_lat || '-12.069706'}|${cfg.local_lng || '-77.033827'}|${cfg.tarifa_base || '4.00'}|${cfg.tarifa_km || '1.50'}|${cfg.local_cerrado ? '1' : '0'}|${cfg.puntos_rider ?? '10'}|${ap}|${ci}|${catsStr}|${tDia}|${tNoche}`;
   const payload = {
     titular: cadenaDelivery,
     qr_yape: cfg.qr_yape || '',
