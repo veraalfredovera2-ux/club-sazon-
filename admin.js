@@ -869,10 +869,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
           <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); mostrarAviso('Guardado', 'Métodos de pago actualizados.'); }}>
             <Text style={styles.textoBoton}>GUARDAR MÉTODOS DE PAGO</Text>
           </TouchableOpacity>
-        </View>
-      )}
-                                                                                                                                                {sec === 'config' && 
-                                                                                                                                                        {sec === 'config' && (
+        </View>                                                                                                                             
         <View style={styles.tarjetaPedido}>
           <Text style={styles.nombreProducto}>ESTADO Y HORARIO DEL LOCAL</Text>
           <TouchableOpacity
