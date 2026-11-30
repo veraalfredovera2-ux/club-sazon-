@@ -12,7 +12,7 @@ import {
   recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
-import { reproducirTimbreAlerta, mostrarNotificacionLocalNativa } from './push';
+import * as PushMod from './push';
 
 function IconoAdminGrid({ tipo }) {
   const mapaIconos = {
@@ -79,18 +79,22 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
     }
     const nuevos = lista.filter(p => !idsConocidosRef.current.has(p.id) && p.estado === 'Pendiente');
     lista.forEach(p => idsConocidosRef.current.add(p.id));
-    if (nuevos.length > 0 && sonidoActivo) {
-      reproducirTimbreAlerta();
-      mostrarNotificacionLocalNativa(
-        'Nuevo pedido en Club Sazón!',
-        `Pedido ${nuevos.at(0).numero_pedido} por S/ ${(Number(nuevos.at(0).total || 0)).toFixed(2)}`
-      );
-    }
+        if (nuevos.length > 0 && sonidoActivo) {
+      if (PushMod.sonarAlertaPedido) PushMod.sonarAlertaPedido();
+      else if (PushMod.reproducirTimbreAlerta) PushMod.reproducirTimbreAlerta();
+      if (PushMod.mostrarNotificacionLocalNativa) {
+        PushMod.mostrarNotificacionLocalNativa(
+          'Nuevo pedido en Club Sazón!',
+          `Pedido ${nuevos.at(0).numero_pedido} por S/ ${(Number(nuevos.at(0).total || 0)).toFixed(2)}`
+        );
+      }
+        }
+    
   }, [pedidos, sonidoActivo]);
 
   async function cargarTablas() {
     try {
-      const sbUrl = 'https://supabase.co';
+      const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
       const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
       const hdrs = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
       const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
