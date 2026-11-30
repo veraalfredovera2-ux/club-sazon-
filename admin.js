@@ -28,7 +28,8 @@ function IconoAdminGrid({ tipo }) {
     clientes: 'people-outline',
     pagos: 'qr-code-outline',
     config: 'settings-outline',
-    historial: 'stats-chart-outline'
+    historial: 'stats-chart-outline',
+        salir: 'log-out-outline'
   };
   return (
     <View style={{
@@ -52,18 +53,22 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
   const [catalogo, setCatalogo] = useState([]);
   const [promos, setPromos] = useState([]);
   const [recompensas, setRecompensas] = useState([]);
+  const [canjesAdmin, setCanjesAdmin] = useState([]);
+  const [subTabPremios, setSubTabPremios] = useState('canjes');
+  const [periodoCanje, setPeriodoCanje] = useState('hoy');
+  const [periodoVenta, setPeriodoVenta] = useState('hoy');
   const [riders, setRiders] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [busqCli, setBusqCli] = useState('');
   const [clavesNuevas, setClavesNuevas] = useState({});
   const [horariosEdit, setHorariosEdit] = useState({});
-  const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: '' });
+  const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
   const [nuevaCatTexto, setNuevaCatTexto] = useState('');
   const [cfg, setCfg] = useState({
     titularLimpio: 'Club Sazón', qr_yape: '', qr_plin: '',
     local_lat: '-12.069706', local_lng: '-77.033827',
     tarifa_base: '4.00', tarifa_km: '1.50', local_cerrado: false,
-    puntos_rider: '10', hora_apertura: '12:00', hora_cierre: '23:00',
+    puntos_rider: '10', hora_apertura: '12:00 PM', hora_cierre: '11:00 PM',
     categorias_lista: categorias.filter(c => c !== 'Todas')
   });
   const [editProd, setEditProd] = useState(null);
@@ -73,8 +78,11 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
   const [imgPreview, setImgPreview] = useState(null);
   const [sonidoActivo, setSonidoActivo] = useState(true);
   const idsConocidosRef = useRef(null);
+
   useEffect(() => {
     cargarTablas();
+    const tTablas = setInterval(cargarTablas, 3000);
+    return () => clearInterval(tTablas);
   }, []);
 
   useEffect(() => {
@@ -88,30 +96,28 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
     if (nuevos.length > 0 && sonidoActivo) {
       reproducirTimbreAlerta();
       mostrarNotificacionLocalNativa(
-        '¡Nuevo pedido en Club Sazón!',
-        `Pedido ${nuevos.at(0).numero_pedido} por S/ ${Number(nuevos.at(0).total || 0).toFixed(2)}`
+        'Nuevo pedido en Club Sazón!',
+        `Pedido ${nuevos.at(0).numero_pedido} por S/ ${(Number(nuevos.at(0).total || 0)).toFixed(2)}`
       );
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification('¡Nuevo pedido en Club Sazón!', {
-            body: `Pedido ${nuevos.at(0).numero_pedido} por S/ ${Number(nuevos.at(0).total || 0).toFixed(2)}`
-          });
-        } catch (e) {}
-      }
     }
   }, [pedidos, sonidoActivo]);
 
   async function cargarTablas() {
     try {
-      const [c, pr, rec, cPagos, rds, clis] = await Promise.all([
+      const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+      const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+      const hdrs = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
-        obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin()
+        obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
+        fetch(`${sbUrl}/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => [])
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
       setRiders(rds); setClientes(clis);
+      setCanjesAdmin(Array.isArray(cjsRes) ? cjsRes : []);
       if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
-    } catch (e) {}
-  }
+    } catch (e) {
+    }
 
   async function agregarCategoriaAdmin() {
     const limpia = String(nuevaCatTexto || '').replace(/[|~]/g, '').trim();
@@ -206,18 +212,21 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
   const completados = historial.filter(p => p.estado === 'Completado');
   const ventasTotales = completados.reduce((acc, p) => acc + Number(p.total || 0), 0);
 
+    const canjesPendientes = (canjesAdmin || []).filter(c => c.estado === 'Pendiente' || c.estado === 'Solicitado');
+
   const botonesGrid = [
-    { id: 'pedidos', tipo: 'pedidos', label: 'Pedidos' },
-    { id: 'platos', tipo: 'platos', label: 'Productos' },
-    { id: 'promos', tipo: 'promos', label: 'Promociones' },
-    { id: 'ofertas', tipo: 'ofertas', label: 'Ofertas' },
-    { id: 'novedades', tipo: 'novedades', label: 'Novedades' },
-    { id: 'puntos', tipo: 'puntos', label: 'Premios y canjes' },
-    { id: 'riders', tipo: 'riders', label: 'Motorizados' },
-    { id: 'clientes', tipo: 'clientes', label: 'Clientes / Claves' },
-    { id: 'pagos', tipo: 'pagos', label: 'Métodos de pago' },
-    { id: 'config', tipo: 'config', label: 'Config. negocio' },
-    { id: 'historial', tipo: 'historial', label: 'Historial ventas' }
+    { id: 'pedidos', tipo: 'pedidos', label: 'Pedidos', badge: pendientes.length },
+    { id: 'platos', tipo: 'platos', label: 'Productos', badge: 0 },
+    { id: 'promos', tipo: 'promos', label: 'Promociones', badge: 0 },
+    { id: 'ofertas', tipo: 'ofertas', label: 'Ofertas', badge: 0 },
+    { id: 'novedades', tipo: 'novedades', label: 'Novedades', badge: 0 },
+    { id: 'puntos', tipo: 'puntos', label: 'Premios', badge: canjesPendientes.length },
+    { id: 'riders', tipo: 'riders', label: 'Motorizados', badge: 0 },
+    { id: 'clientes', tipo: 'clientes', label: 'Clientes / Claves', badge: 0 },
+    { id: 'pagos', tipo: 'pagos', label: 'Métodos de pago', badge: 0 },
+    { id: 'config', tipo: 'config', label: 'Config. negocio', badge: 0 },
+    { id: 'historial', tipo: 'historial', label: 'Historial ventas', badge: 0 },
+    { id: 'salir', tipo: 'salir', label: 'Cerrar sesión', badge: 0 }
   ];
 
   return (
@@ -302,28 +311,26 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
             </View>
           </View>
 
-          <View style={styles.cuadricula3}>
+                    <View style={styles.cuadricula3}>
             {botonesGrid.map(b => (
               <TouchableOpacity
                 key={b.id}
-                style={styles.itemCuadricula}
-                onPress={() => setSec(b.id)}
+                style={[styles.itemCuadricula, b.id === 'salir' && { borderColor: '#374151' }]}
+                onPress={() => b.id === 'salir' ? cerrarSesion() : setSec(b.id)}
               >
+                {b.badge > 0 && (
+                  <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: ROJO, borderRadius: 12, minWidth: 22, height: 22, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center', zIndex: 5 }}>
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{b.badge}</Text>
+                  </View>
+                )}
                 <View style={styles.iconoCuadriculaBox}>
                   <IconoAdminGrid tipo={b.tipo} />
                 </View>
-                <Text style={styles.textoCuadricula}>{b.label}</Text>
+                <Text style={styles.labelCuadricula}>{b.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <TouchableOpacity
-            style={[styles.boton, { backgroundColor: '#1E1E28', borderWidth: 1, borderColor: BORDE, marginTop: 12 }]}
-            onPress={cerrarSesion}
-          >
-            <Text style={styles.textoBoton}>Cerrar sesión</Text>
-          </TouchableOpacity>
-        </View>
       )}
       {sec === 'pedidos' && (
         <View>
@@ -770,44 +777,148 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
         </View>
       )}
 
-      {sec === 'puntos' && (
-        <View>
-          <TouchableOpacity style={styles.boton} onPress={() => setEditRec({ titulo: '', descripcion: '', puntos_requeridos: '500', stock: '10', imagen_url: '', activa: true })}>
-            <Text style={styles.textoBoton}>+ NUEVO PREMIO CANJEABLE</Text>
-          </TouchableOpacity>
-          {editRec && (
-            <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
-              <TextInput style={styles.campo} placeholder="Nombre del premio" placeholderTextColor="#6B7280" value={editRec.titulo} onChangeText={v => setEditRec({ ...editRec, titulo: v })} />
-              <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editRec.descripcion} onChangeText={v => setEditRec({ ...editRec, descripcion: v })} />
-              <TextInput style={styles.campo} placeholder="Puntos requeridos" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editRec.puntos_requeridos)} onChangeText={v => setEditRec({ ...editRec, puntos_requeridos: v })} />
-              <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditRec({ ...editRec, imagen_url: url }))} disabled={subiendoImg}>
-                <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+      {sec === 'puntos' && (() => {
+        const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
+        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 5 * 3600 * 1000;
+        const msDia = 24 * 3600 * 1000;
+        const inicioAyerUtc = inicioHoyUtc - msDia;
+        const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
+        const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
+        const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
+        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
+        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
+        const tsC = (c) => new Date(c.creado_en).getTime();
+
+        const cHoy = canjesAdmin.filter(c => tsC(c) >= inicioHoyUtc);
+        const cAyer = canjesAdmin.filter(c => tsC(c) >= inicioAyerUtc && tsC(c) < inicioHoyUtc);
+        const cEstaSem = canjesAdmin.filter(c => tsC(c) >= inicioSemanaUtc);
+        const cSemPas = canjesAdmin.filter(c => tsC(c) >= inicioSemanaPasadaUtc && tsC(c) < inicioSemanaUtc);
+        const cEsteMes = canjesAdmin.filter(c => tsC(c) >= inicioMesUtc);
+        const cMesPas = canjesAdmin.filter(c => tsC(c) >= inicioMesPasadoUtc && tsC(c) < inicioMesUtc);
+
+        const mapaC = {
+          hoy: { titulo: 'Hoy', lista: cHoy },
+          ayer: { titulo: 'Ayer', lista: cAyer },
+          esta_semana: { titulo: 'Esta semana', lista: cEstaSem },
+          semana_pasada: { titulo: 'Semana pasada', lista: cSemPas },
+          este_mes: { titulo: 'Este mes', lista: cEsteMes },
+          mes_pasado: { titulo: 'Mes pasado', lista: cMesPas }
+        };
+        const infoC = mapaC[periodoCanje] || mapaC.hoy;
+
+        const marcarCanjeEntregado = async (canjeId) => {
+          try {
+            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+            await fetch(`${sbUrl}/canjes?id=eq.${canjeId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' },
+              body: JSON.stringify({ estado: 'Entregado' })
+            });
+            await cargarTablas();
+            mostrarAviso('✅ Canje entregado', 'El premio fue marcado como entregado al cliente.');
+          } catch (e) { mostrarAviso('Error', e.message); }
+        };
+
+        return (
+          <View>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => setSubTabPremios('canjes')} style={[styles.boton, { flex: 1, marginTop: 0, backgroundColor: subTabPremios === 'canjes' ? ROJO : TARJETA, borderWidth: 1, borderColor: subTabPremios === 'canjes' ? ROJO : BORDE }]}>
+                <Text style={styles.textoBoton}>🎁 CANJES ({canjesPendientes.length} pend.)</Text>
               </TouchableOpacity>
-              <TextInput style={styles.campo} placeholder="O pega URL imagen (opcional)" placeholderTextColor="#6B7280" value={editRec.imagen_url} onChangeText={v => setEditRec({ ...editRec, imagen_url: v })} />
-              <TouchableOpacity style={styles.boton} onPress={async () => { await guardarRecompensaAdmin(editRec); setEditRec(null); await cargarTablas(); mostrarAviso('Guardado', 'Recompensa actualizada.'); }}>
-                <Text style={styles.textoBoton}>GUARDAR PREMIO</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditRec(null)}>
-                <Text style={styles.textoBoton}>Cancelar</Text>
+              <TouchableOpacity onPress={() => setSubTabPremios('catalogo')} style={[styles.boton, { flex: 1, marginTop: 0, backgroundColor: subTabPremios === 'catalogo' ? ROJO : TARJETA, borderWidth: 1, borderColor: subTabPremios === 'catalogo' ? ROJO : BORDE }]}>
+                <Text style={styles.textoBoton}>🏆 CREAR PREMIOS</Text>
               </TouchableOpacity>
             </View>
-          )}
-                      {recompensas.map(r => (
-            <View key={r.id} style={styles.tarjetaPedido}>
-              <Text style={styles.nombreProducto}>{r.titulo}</Text>
-              <Text style={[styles.precioProducto, { color: DORADO }]}>{r.puntos_requeridos} puntos</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                <TouchableOpacity style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => setEditRec(r)}>
-                  <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 11 }}>Editar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{ backgroundColor: '#991B1B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => confirmarEliminar('Eliminar premio', `¿Eliminar "${r.titulo}"?`, () => eliminarRecompensaAdmin(r.id))}>
-                  <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 11 }}>Eliminar</Text>
-                </TouchableOpacity>
+                                        {subTabPremios === 'canjes' ? (
+              <View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {[
+                    { id: 'hoy', titulo: 'Hoy (se renueva c/día)', cant: cHoy.length },
+                    { id: 'ayer', titulo: 'Ayer', cant: cAyer.length },
+                    { id: 'esta_semana', titulo: 'Esta semana', cant: cEstaSem.length },
+                    { id: 'semana_pasada', titulo: 'Semana pasada', cant: cSemPas.length },
+                    { id: 'este_mes', titulo: 'Este mes', cant: cEsteMes.length },
+                    { id: 'mes_pasado', titulo: 'Mes pasado', cant: cMesPas.length }
+                  ].map(item => (
+                    <TouchableOpacity key={item.id} onPress={() => setPeriodoCanje(item.id)} style={{ width: '48%', backgroundColor: periodoCanje === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoCanje === item.id ? DORADO : BORDE, borderRadius: 12, padding: 10 }}>
+                      <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                      <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} canjes</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.titulo}>CANJES: {infoC.titulo.toUpperCase()} ({infoC.lista.length})</Text>
+                {infoC.lista.length === 0 ? (
+                  <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay canjes registrados en este periodo.</Text></View>
+                ) : (
+                  infoC.lista.map(cj => {
+                    const cliObj = clientes.find(x => x.id === cj.cliente_id) || {};
+                    const recObj = recompensas.find(x => x.id === cj.recompensa_id) || {};
+                    const pend = cj.estado === 'Pendiente' || cj.estado === 'Solicitado';
+                    return (
+                      <View key={cj.id} style={[styles.tarjetaPedido, { borderColor: pend ? DORADO : '#16A34A' }]}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text style={styles.nombreProducto}>{recObj.titulo || cj.nombre_recompensa || 'Premio canjeado'}</Text>
+                          <View style={{ backgroundColor: pend ? '#991B1B' : '#16A34A', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                            <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>{cj.estado}</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
+                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || 'N/A'} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
+                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
+                        {pend && (
+                          <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
+                            <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    );
+                  })
+                )}
               </View>
-            </View>
-          ))}
-        </View>
-      )}
+            ) : (
+              <View>
+                <TouchableOpacity style={styles.boton} onPress={() => setEditRec({ titulo: '', descripcion: '', puntos_requeridos: '500', stock: '10', imagen_url: '', activa: true })}>
+                  <Text style={styles.textoBoton}>+ NUEVO PREMIO CANJEABLE</Text>
+                </TouchableOpacity>
+                {editRec && (
+                  <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
+                    <TextInput style={styles.campo} placeholder="Nombre del premio" placeholderTextColor="#6B7280" value={editRec.titulo} onChangeText={v => setEditRec({ ...editRec, titulo: v })} />
+                    <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editRec.descripcion} onChangeText={v => setEditRec({ ...editRec, descripcion: v })} />
+                    <TextInput style={styles.campo} placeholder="Puntos requeridos" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editRec.puntos_requeridos)} onChangeText={v => setEditRec({ ...editRec, puntos_requeridos: v })} />
+                    <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditRec({ ...editRec, imagen_url: url }))} disabled={subiendoImg}>
+                      <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+                    </TouchableOpacity>
+                    <TextInput style={styles.campo} placeholder="O pega URL de imagen (opcional)" placeholderTextColor="#6B7280" value={editRec.imagen_url} onChangeText={v => setEditRec({ ...editRec, imagen_url: v })} />
+                    <TouchableOpacity style={styles.boton} onPress={async () => { await guardarRecompensaAdmin(editRec); setEditRec(null); await cargarTablas(); mostrarAviso('Guardado', 'Recompensa actualizada.'); }}>
+                      <Text style={styles.textoBoton}>GUARDAR PREMIO</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditRec(null)}>
+                      <Text style={styles.textoBotonSecundario}>Cancelar</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {recompensas.map(r => (
+                  <View key={r.id} style={styles.tarjetaPedido}>
+                    <Text style={styles.nombreProducto}>{r.titulo}</Text>
+                    <Text style={[styles.precioProducto, { color: DORADO }]}>{r.puntos_requeridos} puntos</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      <TouchableOpacity style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => setEditRec(r)}>
+                        <Text style={{ color: '#FFF', fontSize: 11 }}>Editar</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={{ backgroundColor: '#991B1B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => confirmarEliminar('Eliminar premio', `¿Eliminar "${r.titulo}"?`, () => eliminarRecompensaAdmin(r.id))}>
+                        <Text style={{ color: '#FFF', fontSize: 11 }}>Eliminar</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })()}
+
 
       {sec === 'riders' && (
         <View>
