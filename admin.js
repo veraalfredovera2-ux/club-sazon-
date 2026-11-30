@@ -29,7 +29,7 @@ function IconoAdminGrid({ tipo }) {
     historial: 'stats-chart-outline',
     salir: 'log-out-outline'
   };
-  return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color="#FFFFFF" />;
+    return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
 }
 
 export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
@@ -287,15 +287,28 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                   <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>VER CAPTURA DE PAGO</Text>
                 </TouchableOpacity>
               )}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                {['Aceptado', 'Preparando', 'Listo', 'Completado', 'Cancelado'].map(st => (
-                  <TouchableOpacity key={st} style={[styles.chipCategoria, p.estado === st && styles.chipActivo]} onPress={async () => { await cambiarEstadoPedido(p, st); await recargar(); }}>
-                    <Text style={[styles.textoChip, { color: '#FFFFFF', fontWeight: '800' }]}>{st}</Text>
-                  </TouchableOpacity>
-                ))}
-                <TouchableOpacity style={[styles.chipCategoria, { borderColor: '#991B1B', backgroundColor: '#450A0A' }]} onPress={() => confirmarEliminar('Eliminar pedido', `¿Borrar ${p.numero_pedido}?`, async () => { await eliminarPedidoAdmin(p.id); await recargar(); })}>
-                  <Text style={[styles.textoChip, { color: '#FCA5A5' }]}>Eliminar</Text>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {['Aceptado', 'Preparando', 'Listo', 'Completado', 'Cancelado'].map(st => {
+                  const activo = p.estado === st;
+                  const bg = activo ? (st === 'Completado' ? '#16A34A' : st === 'Cancelado' ? '#991B1B' : ROJO) : '#1E293B';
+                  return (
+                    <TouchableOpacity
+                      key={st}
+                      style={[styles.chipCategoria, { backgroundColor: bg, borderColor: activo ? DORADO : '#374151', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }]}
+                      onPress={async () => {
+                        await cambiarEstadoPedido(p, st);
+                        await recargar();
+                        mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} marcado como "${st}".`);
+                      }}
+                    >
+                      <Text style={[styles.textoChip, { color: '#FFFFFF', fontWeight: '800', fontSize: 12 }]}>{st}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity style={[styles.chipCategoria, { borderColor: '#991B1B', backgroundColor: '#450A0A', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }]} onPress={() => confirmarEliminar('Eliminar pedido', `¿Borrar ${p.numero_pedido}?`, async () => { await eliminarPedidoAdmin(p.id); await recargar(); })}>
+                  <Text style={[styles.textoChip, { color: '#FCA5A5', fontWeight: '800', fontSize: 12 }]}>Eliminar</Text>
                 </TouchableOpacity>
+              </View>
               </View>
             </View>
           ))}
@@ -452,7 +465,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
 
         const marcarCanjeEntregado = async (canjeId) => {
           try {
-            const sbUrl = 'https://supabase.co';
+            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
             const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
             await fetch(`${sbUrl}/canjes?id=eq.${canjeId}`, {
               method: 'PATCH',
