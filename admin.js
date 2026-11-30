@@ -874,7 +874,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                    )}
                   </View>
                     );
-                    })}
+                          })
     
               </View>
             ) : (
