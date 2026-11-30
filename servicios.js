@@ -152,7 +152,7 @@ export async function obtenerConfigPagos() {
 }
 
 export async function guardarConfigPagos(cfg) {
-  const actual = await apiSupabase('configuracion_pagos?select=id&limit=1');
+  const actual = await apiSupabase('configuracion_pagos?select=id');
   const catsStr = Array.isArray(cfg.categorias_lista) && cfg.categorias_lista.length > 0
     ? cfg.categorias_lista.map(c => String(c).replace(/[|~]/g, '').trim()).filter(Boolean).join('~')
     : categorias.filter(c => c !== 'Todas').join('~');
@@ -169,7 +169,8 @@ export async function guardarConfigPagos(cfg) {
     qr_plin: cfg.qr_plin || ''
   };
   if (Array.isArray(actual) && actual.length > 0) {
-    return apiSupabase(`configuracion_pagos?id=eq.${actual.at(0).id}`, 'PATCH', payload);
+    await Promise.all(actual.map(f => apiSupabase(`configuracion_pagos?id=eq.${f.id}`, 'PATCH', payload)));
+    return true;
   }
   return apiSupabase('configuracion_pagos', 'POST', payload);
 }
