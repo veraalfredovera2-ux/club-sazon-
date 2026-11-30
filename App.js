@@ -166,7 +166,9 @@ export default function App() {
         }
       }
     });
-    cargarBase();
+        cargarBase();
+    const tBase = setInterval(cargarBase, 2000);
+    return () => clearInterval(tBase);
   }, []);
 
   useEffect(() => {
