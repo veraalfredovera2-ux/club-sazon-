@@ -830,7 +830,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                 <Text style={styles.textoBoton}>🏆 CREAR PREMIOS</Text>
               </TouchableOpacity>
             </View>
-                                        {subTabPremios === 'canjes' ? (
+            {subTabPremios === 'canjes' ? (
               <View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                   {[
@@ -871,14 +871,13 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                           <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
                             <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
                           </TouchableOpacity>
-                   )}
-                  </View>
-                                         );
-                    })
-                  )}
+                        )}
+                      </View>
+                    );
+                  })
+                )}
               </View>
-    ) : (
-    
+            ) : (
               <View>
                 <TouchableOpacity style={styles.boton} onPress={() => setEditRec({ titulo: '', descripcion: '', puntos_requeridos: '500', stock: '10', imagen_url: '', activa: true })}>
                   <Text style={styles.textoBoton}>+ NUEVO PREMIO CANJEABLE</Text>
@@ -912,13 +911,14 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                         <Text style={{ color: '#FFF', fontSize: 11 }}>Eliminar</Text>
                       </TouchableOpacity>
                     </View>
+                  </View>
                 ))}
-                            </View>
+              </View>
             )}
           </View>
         );
       })()}
-        
+
       {sec === 'riders' && (
         <View>
           <View style={styles.tarjetaPedido}>
