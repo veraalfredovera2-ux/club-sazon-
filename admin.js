@@ -309,7 +309,6 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                   <Text style={[styles.textoChip, { color: '#FCA5A5', fontWeight: '800', fontSize: 12 }]}>Eliminar</Text>
                 </TouchableOpacity>
               </View>
-              </View>
             </View>
           ))}
         </View>
