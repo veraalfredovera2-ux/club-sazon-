@@ -329,7 +329,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                 <Text style={styles.labelCuadricula}>{b.label}</Text>
               </TouchableOpacity>
             ))}
-          </View>
+      </View>
 </View>
       )}
       {sec === 'pedidos' && (
@@ -911,7 +911,6 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                         <Text style={{ color: '#FFF', fontSize: 11 }}>Eliminar</Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
                 ))}
               </View>
             )}
