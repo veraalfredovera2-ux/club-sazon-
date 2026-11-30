@@ -330,7 +330,7 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
               </TouchableOpacity>
             ))}
           </View>
-
+</View>
       )}
       {sec === 'pedidos' && (
         <View>
