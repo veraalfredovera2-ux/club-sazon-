@@ -254,7 +254,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                 <View style={styles.iconoCuadriculaBox}>
                   <IconoAdminGrid tipo={b.tipo} />
                 </View>
-                <Text style={styles.labelCuadricula}>{b.label}</Text>
+                <Text style={[styles.labelCuadricula, { color: '#FFFFFF', fontWeight: '800' }]}>{b.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -267,8 +267,8 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
           {pendientes.length === 0 ? <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin pedidos pendientes.</Text></View> : pendientes.map(p => (
             <View key={p.id} style={styles.tarjetaPedido}>
               <View style={styles.filaEntre}>
-                <Text style={styles.numeroPedido}>{p.numero_pedido}</Text>
-                <View style={styles.insigniaEstado}><Text style={styles.textoInsignia}>{p.estado}</Text></View>
+                <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900', fontSize: 16 }]}>{p.numero_pedido}</Text>
+                <View style={[styles.insigniaEstado, { backgroundColor: '#1E293B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }]}><Text style={[styles.textoInsignia, { color: '#FFFFFF', fontWeight: '800' }]}>{p.estado}</Text></View>
               </View>
               <Text style={styles.descripcionPedido}>Cliente: {p.perfiles?.nombre_completo || 'Cliente'} ({p.perfiles?.telefono || ''})</Text>
               <Text style={styles.descripcionPedido}>Tipo: {p.tipo_entrega} • Pago: {p.metodo_pago} • Total: S/ {Number(p.total).toFixed(2)}</Text>
@@ -290,7 +290,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                 {['Aceptado', 'Preparando', 'Listo', 'Completado', 'Cancelado'].map(st => (
                   <TouchableOpacity key={st} style={[styles.chipCategoria, p.estado === st && styles.chipActivo]} onPress={async () => { await cambiarEstadoPedido(p, st); await recargar(); }}>
-                    <Text style={[styles.textoChip, p.estado === st && styles.textoChipActivo]}>{st}</Text>
+                    <Text style={[styles.textoChip, { color: '#FFFFFF', fontWeight: '800' }]}>{st}</Text>
                   </TouchableOpacity>
                 ))}
                 <TouchableOpacity style={[styles.chipCategoria, { borderColor: '#991B1B', backgroundColor: '#450A0A' }]} onPress={() => confirmarEliminar('Eliminar pedido', `¿Borrar ${p.numero_pedido}?`, async () => { await eliminarPedidoAdmin(p.id); await recargar(); })}>
