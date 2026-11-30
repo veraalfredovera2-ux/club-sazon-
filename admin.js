@@ -873,11 +873,12 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                           </TouchableOpacity>
                    )}
                   </View>
-                    );
-                          })
-    
+                                         );
+                    })
+                  )}
               </View>
-            ) : (
+    ) : (
+    
               <View>
                 <TouchableOpacity style={styles.boton} onPress={() => setEditRec({ titulo: '', descripcion: '', puntos_requeridos: '500', stock: '10', imagen_url: '', activa: true })}>
                   <Text style={styles.textoBoton}>+ NUEVO PREMIO CANJEABLE</Text>
