@@ -871,11 +871,11 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                           <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
                             <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
                           </TouchableOpacity>
-                        )}
-                      </View>
+                   )}
+                  </View>
                     );
-                  })
-                )}
+                    })}
+    
               </View>
             ) : (
               <View>
@@ -912,12 +912,12 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                       </TouchableOpacity>
                     </View>
                 ))}
-              </View>
-              )}}
-           </View>
-       );
-       })()}
-    
+                            </View>
+            )}
+          </View>
+        );
+      })()}
+        
       {sec === 'riders' && (
         <View>
           <View style={styles.tarjetaPedido}>
