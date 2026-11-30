@@ -41,6 +41,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
   const [subTabPremios, setSubTabPremios] = useState('canjes');
   const [periodoCanje, setPeriodoCanje] = useState('hoy');
   const [periodoVenta, setPeriodoVenta] = useState('hoy');
+  const [periodoPedido, setPeriodoPedido] = useState('activos');
   const [riders, setRiders] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [busqCli, setBusqCli] = useState('');
