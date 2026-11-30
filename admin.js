@@ -913,12 +913,11 @@ export function VistaAdmin({ usuario, pedidos, recargar, onConfirmarAdmin, onCom
                     </View>
                 ))}
               </View>
-            ))}
-          </View>
-        );
-      })()}
-
-
+              )}}
+           </View>
+       );
+       })()}
+    
       {sec === 'riders' && (
         <View>
           <View style={styles.tarjetaPedido}>
