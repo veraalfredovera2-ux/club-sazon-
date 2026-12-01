@@ -406,16 +406,25 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                               body: JSON.stringify(bodyPatch)
                             });
                             if (!r.ok) throw new Error('Error al actualizar pedido');
-                            if (paso.next === 'Completado' && p.cliente_id && Number(p.puntos_ganados || 0) > 0) {
+                                                        const ptsDetalles = Array.isArray(p.pedido_detalles)
+                              ? p.pedido_detalles.reduce((acc, d) => {
+                                  const prod = catalogo.find(x => x.id === d.producto_id || (x.nombre || '').toLowerCase() === (d.nombre_item || d.nombre || '').toLowerCase());
+                                  const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
+                                  return acc + ptsUnit * Number(d.cantidad || 1);
+                                }, 0)
+                              : 0;
+                            const ptsAcreditar = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
+                            if (paso.next === 'Completado' && p.cliente_id && ptsAcreditar > 0) {
                               const cli = clientes.find(x => x.id === p.cliente_id);
                               if (cli) {
                                 await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
                                   method: 'PATCH',
                                   headers: hdrs,
-                                  body: JSON.stringify({ puntos: Number(cli.puntos || 0) + Number(p.puntos_ganados || 0) })
+                                  body: JSON.stringify({ puntos: Number(cli.puntos || 0) + ptsAcreditar })
                                 });
                               }
                             }
+                            
                             await recargar();
                             await cargarTablas();
                             mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} → ${paso.next}`);
@@ -445,8 +454,15 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                             });
                             let ptsDescontados = 0;
                             if (estabaCompletado && p.cliente_id) {
-                              const ptsPedido = Number(p.puntos_ganados || 0) || Math.floor(Number(p.total || 0));
-                              if (ptsPedido > 0) {
+                                                            const ptsDetalles = Array.isArray(p.pedido_detalles)
+                                ? p.pedido_detalles.reduce((acc, d) => {
+                                    const prod = catalogo.find(x => x.id === d.producto_id || (x.nombre || '').toLowerCase() === (d.nombre_item || d.nombre || '').toLowerCase());
+                                    const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
+                                    return acc + ptsUnit * Number(d.cantidad || 1);
+                                  }, 0)
+                                : 0;
+                              const ptsPedido = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
+                              
                                 const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}&select=puntos`, {
                                   headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
                                 });
