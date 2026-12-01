@@ -362,16 +362,62 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                         <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
                       </TouchableOpacity>
                     )}
-                    {paso && (
-                      <TouchableOpacity style={[styles.boton, { backgroundColor: paso.color, marginTop: 8 }]} onPress={async () => { await cambiarEstadoPedido(p, paso.next); await recargar(); mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} → ${paso.next}`); }}>
+                                        {paso && (
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: paso.color, marginTop: 8 }]}
+                        onPress={async () => {
+                          try {
+                            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                            const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
+                            const bodyPatch = { estado: paso.next };
+                            if (paso.next === 'Completado') bodyPatch.estado_rider = 'Entregado';
+                            const r = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                              method: 'PATCH',
+                              headers: hdrs,
+                              body: JSON.stringify(bodyPatch)
+                            });
+                            if (!r.ok) throw new Error('Error al actualizar pedido');
+                            if (paso.next === 'Completado' && p.cliente_id && Number(p.puntos_ganados || 0) > 0) {
+                              const cli = clientes.find(x => x.id === p.cliente_id);
+                              if (cli) {
+                                await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
+                                  method: 'PATCH',
+                                  headers: hdrs,
+                                  body: JSON.stringify({ puntos: Number(cli.puntos || 0) + Number(p.puntos_ganados || 0) })
+                                });
+                              }
+                            }
+                            await recargar();
+                            await cargarTablas();
+                            mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} → ${paso.next}`);
+                          } catch (e) {
+                            mostrarAviso('Error', e.message);
+                          }
+                        }}
+                      >
                         <Text style={styles.textoBoton}>{paso.texto}</Text>
                       </TouchableOpacity>
                     )}
                     {p.estado !== 'Completado' && p.estado !== 'Cancelado' && (
-                      <TouchableOpacity style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]} onPress={() => confirmarEliminar('Cancelar / Anular pedido', `¿Cancelar el pedido ${p.numero_pedido}?`, async () => { await cambiarEstadoPedido(p, 'Cancelado'); await recargar(); })}>
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
+                        onPress={() => confirmarEliminar('Cancelar / Anular pedido', `¿Cancelar el pedido ${p.numero_pedido}?`, async () => {
+                          const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                          const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                          await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' },
+                            body: JSON.stringify({ estado: 'Cancelado' })
+                          });
+                          await recargar();
+                          await cargarTablas();
+                        })}
+                      >
                         <Text style={styles.textoBoton}>✕ CANCELAR PEDIDO / ANULAR</Text>
                       </TouchableOpacity>
                     )}
+
                   </View>
                 );
               })
