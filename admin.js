@@ -63,6 +63,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
   const [editRec, setEditRec] = useState(null);
   const [subiendoImg, setSubiendoImg] = useState(false);
   const [imgPreview, setImgPreview] = useState(null);
+  const [modalConfirm, setModalConfirm] = useState(null);
   const [sonidoActivo, setSonidoActivo] = useState(true);
   const idsConocidosRef = useRef(null);
 
@@ -133,19 +134,10 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
     await guardarConfigPagos(cfgNueva);
     await recargar();
   }
-
   function confirmarEliminar(titulo, mensaje, onConfirm) {
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (window.confirm(`${titulo}\n\n${mensaje}`)) {
-        Promise.resolve(onConfirm()).then(() => cargarTablas()).catch(e => mostrarAviso('Error', e.message));
-      }
-      return;
-    }
-    Alert.alert(titulo, mensaje, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await onConfirm(); await cargarTablas(); } catch (e) { mostrarAviso('Error', e.message); } } }
-    ]);
+    setModalConfirm({ titulo, mensaje, onConfirm });
   }
+  
 
   async function manejarSubida(callbackUrl) {
     try {
@@ -200,7 +192,38 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
           </TouchableOpacity>
         </View>
       )}
-
+      {modalConfirm && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.88)', zIndex: 1000, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 380, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>CLUB SAZÓN</Text>
+              </View>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', flex: 1 }}>{modalConfirm.titulo}</Text>
+            </View>
+            <Text style={{ color: '#E5E7EB', fontSize: 14, lineHeight: 20, marginBottom: 18 }}>{modalConfirm.mensaje}</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={() => setModalConfirm(null)}
+              >
+                <Text style={{ color: '#E5E7EB', fontWeight: '800', fontSize: 13 }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: ROJO, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={async () => {
+                  const fn = modalConfirm.onConfirm;
+                  setModalConfirm(null);
+                  try { await fn(); await cargarTablas(); } catch (e) { mostrarAviso('Error', e.message); }
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Sí, confirmar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+                  
       <View style={styles.tarjeta}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
@@ -262,7 +285,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
         </View>
       )}
 
-            {sec === 'pedidos' && (() => {
+                  {sec === 'pedidos' && (() => {
         const ahoraLima = new Date(Date.now() - 4 * 3600 * 1000);
         const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 4 * 3600 * 1000;
         const msDia = 24 * 3600 * 1000;
@@ -275,9 +298,11 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
         const tsP = (p) => new Date(p.creado_en).getTime();
 
         const ordenarCola = (lista) => {
-          const nuevosPend = lista.filter(p => p.estado === 'Pendiente').sort((a, b) => tsP(b) - tsP(a));
-          const enProceso = lista.filter(p => p.estado !== 'Pendiente').sort((a, b) => tsP(a) - tsP(b));
-          return [...nuevosPend, ...enProceso];
+          const sinCancelados = lista.filter(p => p.estado !== 'Cancelado');
+          const nuevosPend = sinCancelados.filter(p => p.estado === 'Pendiente').sort((a, b) => tsP(b) - tsP(a));
+          const enProceso = sinCancelados.filter(p => p.estado !== 'Pendiente' && p.estado !== 'Completado').sort((a, b) => tsP(a) - tsP(b));
+          const completados = sinCancelados.filter(p => p.estado === 'Completado').sort((a, b) => tsP(b) - tsP(a));
+          return [...nuevosPend, ...enProceso, ...completados];
         };
 
         const pActivos = ordenarCola(pendientes);
@@ -287,6 +312,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
         const pSemPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
         const pEsteMes = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesUtc));
         const pMesPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
+        const pCancelados = pedidos.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
 
         const mapaP = {
           activos: { titulo: 'En curso', lista: pActivos },
@@ -295,32 +321,34 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
           esta_semana: { titulo: 'Esta semana', lista: pEstaSem },
           semana_pasada: { titulo: 'Semana pasada', lista: pSemPas },
           este_mes: { titulo: 'Este mes', lista: pEsteMes },
-          mes_pasado: { titulo: 'Mes pasado', lista: pMesPas }
+          mes_pasado: { titulo: 'Mes pasado', lista: pMesPas },
+          cancelados: { titulo: 'Cancelados', lista: pCancelados }
         };
         const infoP = mapaP[periodoPedido] || mapaP.activos;
-                      const siguientePaso = (st) => {
+
+        const siguientePaso = (st) => {
           if (st === 'Pendiente') return { next: 'Aceptado', texto: '✅ ACEPTAR PEDIDO', color: '#16A34A' };
-          if (st === 'Aceptado') return { next: 'Preparando', texto: '🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
-          if (st === 'Preparando') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
+          if (st === 'Aceptado') return { next: 'En preparación', texto: '🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
+          if (st === 'Preparando' || st === 'En preparación') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
           if (st === 'Listo') return { next: 'Completado', texto: '🏁 COMPLETAR / ENTREGAR PEDIDO', color: '#16A34A' };
           return null;
         };
-
-        return (
+                            return (
           <View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               {[
                 { id: 'activos', titulo: 'En curso (activos)', cant: pActivos.length },
-                { id: 'hoy', titulo: 'Hoy (se renueva c/día)', cant: pHoy.length },
+                { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
                 { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
                 { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
                 { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
                 { id: 'este_mes', titulo: 'Este mes', cant: pEsteMes.length },
-                { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length }
+                { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length },
+                { id: 'cancelados', titulo: 'Cancelados / Devueltos', cant: pCancelados.length }
               ].map(item => (
-                <TouchableOpacity key={item.id} onPress={() => setPeriodoPedido(item.id)} style={{ width: '48%', backgroundColor: periodoPedido === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoPedido === item.id ? DORADO : BORDE, borderRadius: 12, padding: 10 }}>
+                <TouchableOpacity key={item.id} onPress={() => setPeriodoPedido(item.id)} style={{ width: '48%', backgroundColor: periodoPedido === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoPedido === item.id ? (item.id === 'cancelados' ? ROJO : DORADO) : BORDE, borderRadius: 12, padding: 10 }}>
                   <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
-                  <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} pedidos</Text>
+                  <Text style={{ color: item.id === 'cancelados' ? '#FCA5A5' : DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} pedidos</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -333,10 +361,10 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                 const paso = siguientePaso(p.estado);
                 const telCli = String(p.perfiles?.telefono || '').replace(/\D/g, '');
                 return (
-                  <View key={p.id} style={[styles.tarjetaPedido, { borderColor: p.estado === 'Pendiente' ? ROJO : BORDE, borderWidth: 1.5 }]}>
+                  <View key={p.id} style={[styles.tarjetaPedido, { borderColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Cancelado' ? '#7F1D1D' : BORDE, borderWidth: 1.5 }]}>
                     <View style={styles.filaEntre}>
                       <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900', fontSize: 16 }]}>{p.numero_pedido} • {p.perfiles?.nombre_completo || 'Cliente'}</Text>
-                      <View style={{ backgroundColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Completado' ? '#16A34A' : '#1E293B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
+                      <View style={{ backgroundColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Completado' ? '#16A34A' : p.estado === 'Cancelado' ? '#991B1B' : '#1E293B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
                         <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11 }}>{p.estado}</Text>
                       </View>
                     </View>
@@ -346,7 +374,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                     {Array.isArray(p.pedido_detalles) && p.pedido_detalles.length > 0 && (
                       <View style={{ backgroundColor: '#0B0C10', borderRadius: 10, padding: 8, marginTop: 6 }}>
                         {p.pedido_detalles.map((d, idx) => (
-                          <Text key={idx} style={{ color: '#E5E7EB', fontSize: 12 }}>• {d.cantidad}x {d.nombre_item || d.nombre || d.titulo || 'Producto'} (S/ {Number(d.subtotal || 0).toFixed(2)})</Text>
+                          <Text key={idx} style={{ color: '#E5E7EB', fontSize: 12 }}>• {d.cantidad}x {d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || 'Producto'} (S/ {Number(d.subtotal || 0).toFixed(2)})</Text>
                         ))}
                       </View>
                     )}
@@ -362,7 +390,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                         <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
                       </TouchableOpacity>
                     )}
-                                        {paso && (
+                                  {paso && (
                       <TouchableOpacity
                         style={[styles.boton, { backgroundColor: paso.color, marginTop: 8 }]}
                         onPress={async () => {
@@ -399,7 +427,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                         <Text style={styles.textoBoton}>{paso.texto}</Text>
                       </TouchableOpacity>
                     )}
-                                        {p.estado !== 'Cancelado' && (
+                    {p.estado !== 'Cancelado' && (
                       <TouchableOpacity
                         style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
                         onPress={() => confirmarEliminar(
@@ -447,8 +475,6 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                         <Text style={styles.textoBoton}>✕ CANCELAR / DEVOLVER PEDIDO</Text>
                       </TouchableOpacity>
                     )}
-
-
                   </View>
                 );
               })
@@ -456,7 +482,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
           </View>
         );
       })()}
-                
+        
       {sec === 'platos' && (
         <View>
           <View style={[styles.tarjetaPedido, { borderColor: BORDE, marginBottom: 12 }]}>
