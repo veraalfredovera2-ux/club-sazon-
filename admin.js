@@ -157,6 +157,23 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
       mostrarAviso('Error al subir foto', e.message);
     }
   }
+    function capturarUbicacionLocalGPS() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return mostrarAviso('GPS no disponible', 'Activa la ubicación en tu dispositivo e inténtalo de nuevo.');
+    }
+    mostrarAviso('Obteniendo GPS...', 'Detectando coordenadas exactas del local.');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        setCfg(prev => ({ ...prev, local_lat: lat, local_lng: lng }));
+        mostrarAviso('✅ Ubicación del local capturada', `Latitud: ${lat}\nLongitud: ${lng}\n\nPulsa "GUARDAR CONFIGURACIÓN" para aplicarla.`);
+      },
+      () => mostrarAviso('Permiso de ubicación', 'Permite el acceso al GPS en tu navegador o teléfono.'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+    }
+  
     const hoy = new Date().toDateString();
   const pedidosHoy = pedidos.filter(p => new Date(p.creado_en).toDateString() === hoy && p.estado !== 'Cancelado');
   const ventasHoy = pedidosHoy.reduce((a, p) => a + Number(p.total || 0), 0);
@@ -903,9 +920,17 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>CIERRE NOCHE</Text>
               <TextInput style={styles.campo} placeholder="Ej: 12:00 AM" placeholderTextColor="#6B7280" value={cfg.turno_noche_cierre} onChangeText={v => setCfg({ ...cfg, turno_noche_cierre: v })} />
+                            
+
             </View>
           </View>
           <Text style={[styles.subtitulo, { marginBottom: 4 }]}>UBICACIÓN Y TARIFA DELIVERY:</Text>
+                                      <TouchableOpacity
+            style={[styles.boton, { backgroundColor: '#0F766E', marginBottom: 8 }]}
+            onPress={capturarUbicacionLocalGPS}
+          >
+            <Text style={styles.textoBoton}>📍 USAR UBICACIÓN ACTUAL DEL LOCAL (GPS)</Text>
+          </TouchableOpacity>
           <TextInput style={styles.campo} placeholder="Latitud local" placeholderTextColor="#6B7280" value={cfg.local_lat} onChangeText={v => setCfg({ ...cfg, local_lat: v })} />
           <TextInput style={styles.campo} placeholder="Longitud local" placeholderTextColor="#6B7280" value={cfg.local_lng} onChangeText={v => setCfg({ ...cfg, local_lng: v })} />
           <TextInput style={styles.campo} placeholder="Tarifa base delivery S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={cfg.tarifa_base} onChangeText={v => setCfg({ ...cfg, tarifa_base: v })} />
