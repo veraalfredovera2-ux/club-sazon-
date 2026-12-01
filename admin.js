@@ -451,8 +451,9 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                               headers: hdrs,
                               body: JSON.stringify({ estado: 'Cancelado', estado_rider: 'Cancelado' })
                             });
+                                                        const cliId = p.cliente_id || p.usuario_id || p.perfiles?.id || clientes.find(x => x.telefono && x.telefono === p.perfiles?.telefono)?.id;
                             let ptsDescontados = 0;
-                            if (p.cliente_id) {
+                            if (cliId) {
                               const ptsDetalles = Array.isArray(p.pedido_detalles)
                                 ? p.pedido_detalles.reduce((acc, d) => {
                                     const nomDet = String(d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || '').trim().toLowerCase();
@@ -461,22 +462,23 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                                     return acc + ptsUnit * Number(d.cantidad || 1);
                                   }, 0)
                                 : 0;
-                              const ptsPedido = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
-                                                            if (ptsPedido > 0) {
-                                const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}&select=puntos`, {
+                              const ptsPedido = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : (ptsDetalles > 0 ? ptsDetalles : Math.floor(Number(p.total || 0)));
+                              if (ptsPedido > 0) {
+                                const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${cliId}&select=puntos`, {
                                   headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
                                 });
                                 const arrCli = resCli.ok ? await resCli.json() : [];
                                 const ptsActual = Number(arrCli.at(0)?.puntos || 0);
                                 const nuevoSaldo = Math.max(0, ptsActual - ptsPedido);
                                 ptsDescontados = ptsActual - nuevoSaldo;
-                                await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
+                                await fetch(`${sbUrl}/perfiles?id=eq.${cliId}`, {
                                   method: 'PATCH',
                                   headers: hdrs,
                                   body: JSON.stringify({ puntos: nuevoSaldo })
                                 });
                               }
                             }
+                            
                             await recargar();
                             await cargarTablas();
                             mostrarAviso(
