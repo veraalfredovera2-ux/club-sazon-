@@ -476,7 +476,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                                   body: JSON.stringify({ puntos: nuevoSaldo })
                                 });
                               }
-                            }
+                            
                             await recargar();
                             await cargarTablas();
                             mostrarAviso(
