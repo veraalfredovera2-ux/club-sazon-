@@ -263,15 +263,15 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
       )}
 
             {sec === 'pedidos' && (() => {
-        const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
-        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 5 * 3600 * 1000;
+        const ahoraLima = new Date(Date.now() - 4 * 3600 * 1000);
+        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 4 * 3600 * 1000;
         const msDia = 24 * 3600 * 1000;
         const inicioAyerUtc = inicioHoyUtc - msDia;
         const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
         const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
         const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
-        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
-        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
+        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 4 * 3600 * 1000;
+        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 4 * 3600 * 1000;
         const tsP = (p) => new Date(p.creado_en).getTime();
 
         const ordenarCola = (lista) => {
@@ -399,24 +399,55 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                         <Text style={styles.textoBoton}>{paso.texto}</Text>
                       </TouchableOpacity>
                     )}
-                    {p.estado !== 'Completado' && p.estado !== 'Cancelado' && (
+                                        {p.estado !== 'Cancelado' && (
                       <TouchableOpacity
                         style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
-                        onPress={() => confirmarEliminar('Cancelar / Anular pedido', `¿Cancelar el pedido ${p.numero_pedido}?`, async () => {
-                          const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
-                          const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
-                          await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' },
-                            body: JSON.stringify({ estado: 'Cancelado' })
-                          });
-                          await recargar();
-                          await cargarTablas();
-                        })}
+                        onPress={() => confirmarEliminar(
+                          'Cancelar / Devolver pedido',
+                          `¿Cancelar el pedido ${p.numero_pedido}?${p.estado === 'Completado' ? '\n\nSe descontarán automáticamente los puntos acreditados al cliente por esta compra.' : ''}`,
+                          async () => {
+                            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                            const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
+                            const estabaCompletado = p.estado === 'Completado';
+                            await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                              method: 'PATCH',
+                              headers: hdrs,
+                              body: JSON.stringify({ estado: 'Cancelado', estado_rider: 'Cancelado' })
+                            });
+                            let ptsDescontados = 0;
+                            if (estabaCompletado && p.cliente_id) {
+                              const ptsPedido = Number(p.puntos_ganados || 0) || Math.floor(Number(p.total || 0));
+                              if (ptsPedido > 0) {
+                                const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}&select=puntos`, {
+                                  headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
+                                });
+                                const arrCli = resCli.ok ? await resCli.json() : [];
+                                const ptsActual = Number(arrCli.at(0)?.puntos || 0);
+                                const nuevoSaldo = Math.max(0, ptsActual - ptsPedido);
+                                ptsDescontados = ptsActual - nuevoSaldo;
+                                await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
+                                  method: 'PATCH',
+                                  headers: hdrs,
+                                  body: JSON.stringify({ puntos: nuevoSaldo })
+                                });
+                              }
+                            }
+                            await recargar();
+                            await cargarTablas();
+                            mostrarAviso(
+                              '✅ Pedido cancelado',
+                              ptsDescontados > 0
+                                ? `Se canceló ${p.numero_pedido} y se descontaron -${ptsDescontados} pts al cliente.`
+                                : `El pedido ${p.numero_pedido} fue cancelado.`
+                            );
+                          }
+                        )}
                       >
-                        <Text style={styles.textoBoton}>✕ CANCELAR PEDIDO / ANULAR</Text>
+                        <Text style={styles.textoBoton}>✕ CANCELAR / DEVOLVER PEDIDO</Text>
                       </TouchableOpacity>
                     )}
+
 
                   </View>
                 );
