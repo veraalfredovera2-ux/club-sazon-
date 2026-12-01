@@ -32,7 +32,7 @@ function IconoAdminGrid({ tipo }) {
     return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
 }
 
-export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
+export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
   const [sec, setSec] = useState('inicio');
   const [catalogo, setCatalogo] = useState([]);
   const [promos, setPromos] = useState([]);
@@ -64,6 +64,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
   const [subiendoImg, setSubiendoImg] = useState(false);
   const [imgPreview, setImgPreview] = useState(null);
   const [modalConfirm, setModalConfirm] = useState(null);
+const [modalInfo, setModalInfo] = useState(null);
   const [sonidoActivo, setSonidoActivo] = useState(true);
   const idsConocidosRef = useRef(null);
 
@@ -137,7 +138,9 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
   function confirmarEliminar(titulo, mensaje, onConfirm) {
     setModalConfirm({ titulo, mensaje, onConfirm });
   }
-  
+    function mostrarAviso(titulo, mensaje) {
+    setModalInfo({ titulo, mensaje });
+    }
 
   async function manejarSubida(callbackUrl) {
     try {
@@ -240,7 +243,26 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
           </View>
         </View>
       )}
-                  
+                        {modalInfo && (
+        <View style={{ position: typeof document !== 'undefined' ? 'fixed' : 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1100, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 360, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>CLUB SAZÓN</Text>
+              </View>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', flex: 1 }}>{modalInfo.titulo}</Text>
+            </View>
+            <Text style={{ color: '#E5E7EB', fontSize: 14, lineHeight: 20, marginBottom: 18 }}>{modalInfo.mensaje}</Text>
+            <TouchableOpacity
+              style={{ backgroundColor: ROJO, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+              onPress={() => setModalInfo(null)}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Entendido</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+        
       <View style={styles.tarjeta}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
