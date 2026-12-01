@@ -439,30 +439,30 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                     {p.estado !== 'Cancelado' && (
                       <TouchableOpacity
                         style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
-                        onPress={() => confirmarEliminar(
+                                                onPress={() => confirmarEliminar(
                           'Cancelar / Devolver pedido',
-                          `¿Cancelar el pedido ${p.numero_pedido}?${p.estado === 'Completado' ? '\n\nSe descontarán automáticamente los puntos acreditados al cliente por esta compra.' : ''}`,
+                          `¿Cancelar el pedido ${p.numero_pedido}?\n\nSe descontarán automáticamente los puntos correspondientes a esta compra del saldo del cliente.`,
                           async () => {
                             const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
                             const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
                             const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
-                            const estabaCompletado = p.estado === 'Completado';
                             await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
                               method: 'PATCH',
                               headers: hdrs,
                               body: JSON.stringify({ estado: 'Cancelado', estado_rider: 'Cancelado' })
                             });
                             let ptsDescontados = 0;
-                            if (estabaCompletado && p.cliente_id) {
-                                                            const ptsDetalles = Array.isArray(p.pedido_detalles)
+                            if (p.cliente_id) {
+                              const ptsDetalles = Array.isArray(p.pedido_detalles)
                                 ? p.pedido_detalles.reduce((acc, d) => {
-                                    const prod = catalogo.find(x => x.id === d.producto_id || (x.nombre || '').toLowerCase() === (d.nombre_item || d.nombre || '').toLowerCase());
+                                    const nomDet = String(d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || '').trim().toLowerCase();
+                                    const prod = catalogo.find(x => x.id === d.producto_id || String(x.nombre || '').trim().toLowerCase() === nomDet);
                                     const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
                                     return acc + ptsUnit * Number(d.cantidad || 1);
                                   }, 0)
                                 : 0;
                               const ptsPedido = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
-                              
+                                                            if (ptsPedido > 0) {
                                 const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}&select=puntos`, {
                                   headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
                                 });
@@ -476,7 +476,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                                   body: JSON.stringify({ puntos: nuevoSaldo })
                                 });
                               }
-                            
+                            }
                             await recargar();
                             await cargarTablas();
                             mostrarAviso(
@@ -487,6 +487,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, mostrarAviso }) {
                             );
                           }
                         )}
+                                                  
                       >
                         <Text style={styles.textoBoton}>✕ CANCELAR / DEVOLVER PEDIDO</Text>
                       </TouchableOpacity>
