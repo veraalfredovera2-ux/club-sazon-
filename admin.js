@@ -68,12 +68,13 @@ const [modalInfo, setModalInfo] = useState(null);
   const [sonidoActivo, setSonidoActivo] = useState(true);
   const idsConocidosRef = useRef(null);
 
-  useEffect(() => {
+    useEffect(() => {
     cargarTablas();
+    if (sec === 'config') return;
     const tTablas = setInterval(cargarTablas, 3000);
     return () => clearInterval(tTablas);
-  }, []);
-
+  }, [sec]);
+  
   useEffect(() => {
     const lista = pedidos || [];
     if (idsConocidosRef.current === null) {
