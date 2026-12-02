@@ -354,32 +354,63 @@ export default function App() {
     );
   }
 
-  async function calcularRutaDireccionManual() {
-    const consulta = `${direccion.trim()} ${distrito.trim()} Peru`.trim();
-    if (consulta.length < 8) {
-      return mostrarAviso('Falta dirección', 'Escribe primero tu calle/avenida y distrito.');
+    async function calcularRutaDireccionManual() {
+    const dirTxt = `${direccion.trim()} ${distrito.trim()}`.trim();
+    const latLocal = Number(cfgPagos.local_lat || -12.0697);
+    const lngLocal = Number(cfgPagos.local_lng || -77.0338);
+    const tBase = Number(cfgPagos.tarifa_base || 4);
+    const tKm = Number(cfgPagos.tarifa_km || 1.5);
+
+    if (gpsCliente && (!dirTxt || dirTxt.startsWith('Ubicación GPS'))) {
+      const km = calcularDistanciaKm(latLocal, lngLocal, gpsCliente.lat, gpsCliente.lng);
+      const costo = Number((tBase + km * tKm).toFixed(2));
+      return mostrarAviso('✅ Distancia GPS calculada', `Distancia: ${km.toFixed(1)} km\nCosto delivery: S/ ${costo.toFixed(2)}`);
     }
+
+    if (dirTxt.length < 4) {
+      return mostrarAviso('Falta dirección', 'Escribe tu calle/avenida y distrito o toca "USAR MI UBICACIÓN ACTUAL (GPS)".');
+    }
+
     setCalculandoRuta(true);
     try {
-      const urlGeo = 'https://openstreetmap.org' + encodeURIComponent(consulta);
-      const res = await fetch(urlGeo);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const lat = parseFloat(data.at(0).lat);
-        const lng = parseFloat(data.at(0).lon);
+      let lat = null;
+      let lng = null;
+      const rPhoton = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(dirTxt)}&limit=1`);
+      if (rPhoton.ok) {
+        const dPh = await rPhoton.json();
+        const coords = dPh?.features?.at(0)?.geometry?.coordinates;
+        if (Array.isArray(coords) && coords.length >= 2) {
+          lng = Number(coords[0]);
+          lat = Number(coords[1]);
+        }
+      }
+            if (lat === null || lng === null) {
+        const rNom = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(dirTxt)}`, {
+          headers: { 'Accept-Language': 'es' }
+        });
+        if (rNom.ok) {
+          const dNom = await rNom.json();
+          if (Array.isArray(dNom) && dNom.length > 0) {
+            lat = parseFloat(dNom[0].lat);
+            lng = parseFloat(dNom[0].lon);
+          }
+        }
+      }
+      if (lat !== null && lng !== null && !Number.isNaN(lat) && !Number.isNaN(lng)) {
         setGpsCliente({ lat, lng });
-        const km = calcularDistanciaKm(Number(cfgPagos.local_lat || -12.0697), Number(cfgPagos.local_lng || -77.0338), lat, lng);
-        const costo = Number((Number(cfgPagos.tarifa_base || 4) + km * Number(cfgPagos.tarifa_km || 1.5)).toFixed(2));
-        mostrarAviso('Distancia calculada', `Distancia estimada: ${km.toFixed(1)} km • Costo delivery: S/ ${costo.toFixed(2)}`);
+        const km = calcularDistanciaKm(latLocal, lngLocal, lat, lng);
+        const costo = Number((tBase + km * tKm).toFixed(2));
+        mostrarAviso('✅ Distancia calculada', `Distancia estimada: ${km.toFixed(1)} km\nCosto delivery: S/ ${costo.toFixed(2)}`);
       } else {
-        mostrarAviso('Dirección no ubicada en mapa', 'Verifica el nombre de la calle o usa el botón GPS. Se aplicará la tarifa base.');
+        mostrarAviso('Dirección no ubicada', 'Verifica el nombre de la calle o toca "USAR MI UBICACIÓN ACTUAL (GPS)".');
       }
     } catch (e) {
-      mostrarAviso('Aviso', 'No se pudo consultar el mapa en este momento.');
+      mostrarAviso('Aviso', 'Usa el botón "USAR MI UBICACIÓN ACTUAL (GPS)" para calcular la tarifa exacta al instante.');
     } finally {
       setCalculandoRuta(false);
     }
-  }
+    }
+  
     const subtotal = carrito.reduce((acc, x) => acc + Number(x.precio) * x.cantidad, 0);
   const distanciaKm = (tipoEntrega === 'DELIVERY' && gpsCliente)
     ? calcularDistanciaKm(Number(cfgPagos.local_lat || -12.0697), Number(cfgPagos.local_lng || -77.0338), gpsCliente.lat, gpsCliente.lng)
