@@ -419,12 +419,22 @@ const [modalInfo, setModalInfo] = useState(null);
                       </View>
                     )}
                     <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', marginTop: 8 }}>Total: S/ {Number(p.total).toFixed(2)}</Text>
-                    {!!p.comprobante_url && (
-                      <TouchableOpacity style={{ marginTop: 8, backgroundColor: '#1E293B', padding: 8, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }} onPress={() => setImgPreview(p.comprobante_url)}>
-                        <Image source={{ uri: p.comprobante_url }} style={{ width: 44, height: 44, borderRadius: 8 }} />
-                        <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>VER CAPTURA DE PAGO</Text>
+                                    {(() => {
+                  const urlPago = p.comprobante_url || p.captura_url || p.voucher_url || p.imagen_pago;
+                  if (!urlPago) return null;
+                  return (
+                    <View style={{ marginTop: 8, marginBottom: 4, backgroundColor: '#0B1220', borderWidth: 1, borderColor: '#3B82F6', borderRadius: 10, padding: 8 }}>
+                      <Text style={{ color: '#93C5FD', fontWeight: '800', fontSize: 11, marginBottom: 6 }}>🧾 COMPROBANTE DE PAGO EN LÍNEA:</Text>
+                      <Image source={{ uri: urlPago }} style={{ width: '100%', height: 180, borderRadius: 8, backgroundColor: '#111827' }} resizeMode="contain" />
+                      <TouchableOpacity
+                        style={{ marginTop: 6, backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
+                        onPress={() => Linking.openURL(urlPago)}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 ABRIR CAPTURA EN PANTALLA COMPLETA</Text>
                       </TouchableOpacity>
-                    )}
+                    </View>
+                  );
+                })()}
                     {!!telCli && (
                       <TouchableOpacity style={[styles.boton, { backgroundColor: '#0F766E', marginTop: 8 }]} onPress={() => { if (typeof window !== 'undefined') window.open(`https://wa.me{telCli}`, '_blank'); }}>
                         <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
@@ -963,6 +973,50 @@ const [modalInfo, setModalInfo] = useState(null);
           <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Configuración guardada.'); }}>
             <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN</Text>
           </TouchableOpacity>
+                          <TouchableOpacity
+              style={[styles.boton, { backgroundColor: '#374151', marginTop: 10, borderWidth: 1, borderColor: '#6B7280' }]}
+              onPress={() => confirmarEliminar(
+                'Limpiar capturas viejas',
+                '¿Eliminar de la base de datos y almacenamiento todas las capturas de pago con más de 30 días de antigüedad? Los pedidos y ventas se conservarán intactos.',
+                async () => {
+                  const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                  const stUrl = 'https://pripxtsriyxhafevokjg.supabase.co/storage/v1';
+                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                  const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+                  const limiteIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+                  const resViejos = await fetch(`${sbUrl}/pedidos?created_at=lt.${limiteIso}&comprobante_url=not.is.null&select=id,comprobante_url`, { headers: hdrs });
+                  const viejos = resViejos.ok ? await resViejos.json() : [];
+                  if (viejos.length === 0) {
+                    return mostrarAviso('Todo limpio', 'No hay capturas de pago con más de 30 días de antigüedad.');
+                  }
+                  const rutas = viejos
+                    .map(x => {
+                      const u = String(x.comprobante_url || '');
+                      const idx = u.indexOf('/public/');
+                      return idx !== -1 ? u.slice(idx + 8) : '';
+                    })
+                    .filter(Boolean);
+                  for (const ruta of rutas) {
+                    const sep = ruta.indexOf('/');
+                    if (sep > 0) {
+                      const bucket = ruta.slice(0, sep);
+                      const file = ruta.slice(sep + 1);
+                      await fetch(`${stUrl}/object/${bucket}/${file}`, { method: 'DELETE', headers: hdrs });
+                    }
+                  }
+                  await fetch(`${sbUrl}/pedidos?created_at=lt.${limiteIso}&comprobante_url=not.is.null`, {
+                    method: 'PATCH',
+                    headers: hdrs,
+                    body: JSON.stringify({ comprobante_url: null })
+                  });
+                  await recargar();
+                  mostrarAviso('✅ Espacio liberado', `Se eliminaron ${viejos.length} capturas antiguas (+30 días) manteniendo todos tus registros de ventas.`);
+                }
+              )}
+            >
+              <Text style={styles.textoBoton}>🧹 LIMPIAR CAPTURAS VIEJAS (+30 DÍAS)</Text>
+            </TouchableOpacity>
+                
         </View>
       )}
 
