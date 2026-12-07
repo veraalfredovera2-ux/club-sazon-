@@ -105,7 +105,7 @@ const [modalInfo, setModalInfo] = useState(null);
             const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
       const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
-        obtenerConfigPagos(), obtenerMotorizadosAdmin(), obtenerClientesAdmin(),
+        obtenerConfigPagos(), obtenerMotorizados(), obtenerClientes(),
         fetch(`${SUPABASE_URL}/rest/v1/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json())
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
