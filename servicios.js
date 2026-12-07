@@ -2,8 +2,8 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { enviarPushNativo } from './push';
 
-const SUPABASE_URL = 'https://pripxtsriyxhafevokjg.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+export const SUPABASE_URL = 'https://pripxtsriyxhafevokjg.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
 
 export const categorias = [
   'Todas', 'Hamburguesas', 'Salchipapas', 'Alitas', 'Broaster', 'Pollo a la brasa', 'Chaufa', 'Bebidas', 'Extras'
