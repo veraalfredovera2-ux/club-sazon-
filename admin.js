@@ -9,7 +9,7 @@ import {
   cambiarEstadoPedido, eliminarPedidoAdmin, subirImagenStorage,
   obtenerMotorizados, crearMotorizadoAdmin, actualizarHorarioMotorizado,
   obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
-  recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY,
+  recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY, cargarSucursales, crearSucursalAdmin, eliminarSucursalAdmin, asignarSucursalUsuarioAdmin
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
 import * as PushMod from './push';
@@ -26,6 +26,7 @@ function IconoAdminGrid({ tipo }) {
     clientes: 'people-outline',
     pagos: 'card-outline',
     config: 'settings-outline',
+      sucursales: 'storefront-outline',
     historial: 'stats-chart-outline',
     salir: 'log-out-outline'
   };
@@ -48,6 +49,8 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
   const [clavesNuevas, setClavesNuevas] = useState({});
   const [horariosEdit, setHorariosEdit] = useState({});
   const [pagoCalculadoRider, setPagoCalculadoRider] = useState({});
+  const [sucursalesAdmin, setSucursalesAdmin] = useState([]);
+const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
   const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
   const [nuevaCatTexto, setNuevaCatTexto] = useState('');
   const [cfg, setCfg] = useState({
@@ -102,14 +105,16 @@ const [modalInfo, setModalInfo] = useState(null);
       const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
       const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
       const hdrs = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
-      const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
+            const [c, pr, rec, cPagos, rds, clis, cjsRes, sucs] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
-        obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
-        fetch(`${sbUrl}/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => [])
+        obtenerConfigPagos(), obtenerMotorizadosAdmin(), obtenerClientesAdmin(),
+        fetch(`${sbUrl}/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json()),
+        cargarSucursales()
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
       setRiders(rds); setClientes(clis);
-      setCanjesAdmin(Array.isArray(cjsRes) ? cjsRes : []);
+      setSucursalesAdmin(sucs || []);
+      
       if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
     } catch (e) {}
   }
@@ -200,6 +205,7 @@ const [modalInfo, setModalInfo] = useState(null);
     { id: 'clientes', tipo: 'clientes', label: 'Clientes / Claves', badge: 0 },
     { id: 'pagos', tipo: 'pagos', label: 'Métodos de pago', badge: 0 },
     { id: 'config', tipo: 'config', label: 'Config. negocio', badge: 0 },
+    { id: 'sucursales', tipo: 'sucursales', label: 'Sucursales', badge: sucursalesAdmin.length },
     { id: 'historial', tipo: 'historial', label: 'Historial ventas', badge: 0 },
     { id: 'salir', tipo: 'salir', label: 'Cerrar sesión', badge: 0 }
   ];
@@ -850,7 +856,30 @@ const [modalInfo, setModalInfo] = useState(null);
                   value={horariosEdit[r.id] !== undefined ? horariosEdit[r.id] : (r.direccion_predeterminada || '')}
                   onChangeText={v => setHorariosEdit({ ...horariosEdit, [r.id]: v })}
                 />
-
+             {sucursalesAdmin.length > 0 && (
+               <View style={{ marginTop: 8 }}>
+                 <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 4 }}>📍 Sucursal asignada:</Text>
+                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                   {sucursalesAdmin.map(s => {
+                     const activa = Number(r.sucursal_id || 1) === Number(s.id);
+                     return (
+                       <TouchableOpacity
+                         key={s.id}
+                         style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: activa ? '#16A34A' : '#1F2937', borderWidth: 1, borderColor: activa ? '#86EFAC' : BORDE }}
+                         onPress={async () => {
+                           await asignarSucursalUsuarioAdmin(r.id, s.id);
+                           await cargarTablas();
+                           mostrarAviso('Sucursal asignada', `${r.nombre_completo} asignado a ${s.nombre}.`);
+                         }}
+                       >
+                         <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{activa ? '✅ ' : ''}{s.nombre}</Text>
+                       </TouchableOpacity>
+                     );
+                   })}
+                 </View>
+               </View>
+             )}
+               
                 <View style={{ backgroundColor: '#0B0C10', borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: BORDE }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>💵 LIQUIDACIÓN DE EFECTIVO ({pendientesEfectivoRider.length} rest.)</Text>
@@ -980,7 +1009,79 @@ const [modalInfo, setModalInfo] = useState(null);
                     
         </View>
       )}
-                                                                                                                                                                {sec === 'clientes' && (
+                              {sec === 'sucursales' && (
+          <View>
+            <Text style={styles.titulo}>SUCURSALES ({sucursalesAdmin.length})</Text>
+            <View style={styles.tarjetaPedido}>
+              <Text style={[styles.nombreProducto, { marginBottom: 8 }]}>➕ CREAR NUEVA SUCURSAL</Text>
+              <TextInput
+                style={styles.campo}
+                placeholder="Nombre de la sucursal (ej: Sede Norte)"
+                placeholderTextColor="#6B7280"
+                value={nuevaSucursal.nombre}
+                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, nombre: v })}
+              />
+              <TextInput
+                style={styles.campo}
+                placeholder="Dirección del local"
+                placeholderTextColor="#6B7280"
+                value={nuevaSucursal.direccion}
+                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, direccion: v })}
+              />
+              <TextInput
+                style={styles.campo}
+                placeholder="WhatsApp del local (ej: 51999888777)"
+                placeholderTextColor="#6B7280"
+                value={nuevaSucursal.telefono_whatsapp}
+                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, telefono_whatsapp: v })}
+              />
+              <TextInput
+                style={styles.campo}
+                placeholder="Número Yape de esta sede"
+                placeholderTextColor="#6B7280"
+                value={nuevaSucursal.yape}
+                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, yape: v })}
+              />
+              <TextInput
+                style={styles.campo}
+                placeholder="Número Plin de esta sede"
+                placeholderTextColor="#6B7280"
+                value={nuevaSucursal.plin}
+                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, plin: v })}
+              />
+              <TouchableOpacity
+                style={[styles.boton, { backgroundColor: '#16A34A' }]}
+                onPress={async () => {
+                  if (!nuevaSucursal.nombre.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre de la sucursal.');
+                  await crearSucursalAdmin(nuevaSucursal);
+                  setNuevaSucursal({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
+                  await cargarTablas();
+                  mostrarAviso('Sucursal creada', 'La nueva sede ya aparece disponible para tus clientes.');
+                }}
+              >
+                <Text style={styles.textoBoton}>🏪 GUARDAR SUCURSAL</Text>
+              </TouchableOpacity>
+            </View>
+
+            {sucursalesAdmin.map(s => (
+              <View key={s.id} style={styles.tarjetaPedido}>
+                <Text style={styles.nombreProducto}>🏪 {s.nombre} (ID #{s.id})</Text>
+                {!!s.direccion && <Text style={styles.descripcionPedido}>📍 {s.direccion}</Text>}
+                {!!s.telefono_whatsapp && <Text style={styles.descripcionPedido}>📱 WhatsApp: {s.telefono_whatsapp}</Text>}
+                {(!!s.yape || !!s.plin) && <Text style={styles.descripcionPedido}>💳 Yape: {s.yape || '-'} · Plin: {s.plin || '-'}</Text>}
+                {Number(s.id) !== 1 && (
+                  <TouchableOpacity
+                    style={[styles.boton, { backgroundColor: '#991B1B', marginTop: 8 }]}
+                    onPress={() => confirmarEliminar('Eliminar sucursal', `¿Eliminar "${s.nombre}"?`, () => eliminarSucursalAdmin(s.id))}
+                  >
+                    <Text style={styles.textoBoton}>Eliminar sucursal</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+                  {sec === 'clientes' && (
         <View>
           <TextInput style={styles.campo} placeholder="Buscar cliente por nombre o teléfono..." placeholderTextColor="#6B7280" value={busqCli} onChangeText={setBusqCli} />
           {clientes.filter(c => (c.nombre_completo || '').toLowerCase().includes(busqCli.toLowerCase()) || (c.telefono || '').includes(busqCli)).map(c => {
@@ -1108,7 +1209,23 @@ const [modalInfo, setModalInfo] = useState(null);
           <TextInput style={styles.campo} placeholder="Tarifa por km S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={cfg.tarifa_km} onChangeText={v => setCfg({ ...cfg, tarifa_km: v })} />
           <Text style={[styles.subtitulo, { marginBottom: 4 }]}>PUNTOS POR ENTREGA PARA EL REPARTIDOR:</Text>
           <TextInput style={styles.campo} placeholder="Puntos por entrega (ej: 10)" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(cfg.puntos_rider ?? '10')} onChangeText={v => setCfg({ ...cfg, puntos_rider: v })} />
-          <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Configuración guardada.'); }}>
+          
+                       <Text style={[styles.subtitulo, { marginTop: 10, marginBottom: 4 }]}>ACTUALIZACIÓN DE APP (.APK)</Text>
+         <TextInput
+           style={styles.campo}
+           placeholder="Versión actual (ej: 1.0.0 o 1.0.1)"
+           placeholderTextColor="#6B7280"
+           value={cfg.version_app || '1.0.0'}
+           onChangeText={v => setCfg({ ...cfg, version_app: v })}
+         />
+         <TextInput
+           style={styles.campo}
+           placeholder="Enlace descarga nueva versión (.apk)"
+           placeholderTextColor="#6B7280"
+           value={cfg.url_actualizacion || ''}
+           onChangeText={v => setCfg({ ...cfg, url_actualizacion: v })}
+         />
+             <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Configuración guardada.'); }}>
             <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN</Text>
           </TouchableOpacity>
                           <TouchableOpacity
