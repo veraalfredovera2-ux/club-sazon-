@@ -893,7 +893,7 @@ const [modalInfo, setModalInfo] = useState(null);
                                   const host = ['pripxtsriyxhafevokjg', 'supabase', 'co'].join('.');
                                const sbUrl = `https://${host}/rest/v1`;
                                   
-                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB2i5o_Q_GSWxzwds';
+                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB215o_Q_GSWxzwds';
                                   const res = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
                                     method: 'PATCH',
                                     headers: {
@@ -904,7 +904,8 @@ const [modalInfo, setModalInfo] = useState(null);
                                     },
                                     body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
                                   });
-                                  if (!res.ok) throw new Error('No se pudo descontar el pedido');
+                                  if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Error'); }
+                                    
                                   await recargar();
                                   await cargarTablas();
                                   mostrarAviso('Efectivo descontado', `Se marcó ${p.numero_pedido} (S/ ${Number(p.total || 0).toFixed(2)}) como efectivo entregado.`);
