@@ -9,7 +9,7 @@ import {
   cambiarEstadoPedido, eliminarPedidoAdmin, subirImagenStorage,
   obtenerMotorizados, crearMotorizadoAdmin, actualizarHorarioMotorizado,
   obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
-  recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin
+  recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY,
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
 import * as PushMod from './push';
@@ -890,20 +890,17 @@ const [modalInfo, setModalInfo] = useState(null);
                               style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                               onPress={async () => {
                                 try {
-                                  const host = ['pripxtsriyxhafevokjg', 'supabase', 'co'].join('.');
-                               const sbUrl = `https://${host}/rest/v1`;
-                                  
-                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB215o_Q_GSMxzwds';
-                                  const res = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                                      const res = await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=eq.${p.id}`, {
                                     method: 'PATCH',
                                     headers: {
                                       'Content-Type': 'application/json',
-                                      apikey: sbKey,
-                                      Authorization: `Bearer ${sbKey}`,
+                                      apikey: SUPABASE_KEY,
+                                      Authorization: `Bearer ${SUPABASE_KEY}`,
                                       Prefer: 'return=minimal'
                                     },
                                     body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
                                   });
+                                  
                                   if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Error'); }
                                     
                                   await recargar();
