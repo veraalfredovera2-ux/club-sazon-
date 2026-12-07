@@ -893,7 +893,7 @@ const [modalInfo, setModalInfo] = useState(null);
                                   const host = ['pripxtsriyxhafevokjg', 'supabase', 'co'].join('.');
                                const sbUrl = `https://${host}/rest/v1`;
                                   
-                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB215o_Q_GSWxzwds';
+                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB215o_Q_GSMxzwds';
                                   const res = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
                                     method: 'PATCH',
                                     headers: {
