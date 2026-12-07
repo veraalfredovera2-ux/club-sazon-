@@ -15,7 +15,7 @@ import {
   categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
   obtenerDatosCliente, obtenerPedidosAdmin, registrarUsuario, ingresarUsuario, actualizarFotoPerfilNube,
   crearNuevoPedido, actualizarEstadoPedidoAdmin, confirmarRecepcionYDarPuntos, cancelarPedidoYDescontar,
-  canjearRecompensaCliente, subirImagenGaleria, verificarEstadoLocalPeru, obtenerHoraPeru, estaDentroRangoMinutos
+  canjearRecompensaCliente, subirImagenGaleria, verificarEstadoLocalPeru, obtenerHoraPeru, estaDentroRangoMinutos, cargarSucursales
 } from './servicios';
 
 function DegradadoOscuroCard() {
@@ -133,6 +133,11 @@ export default function App() {
     categorias_lista: categorias.filter(c => c !== 'Todas')
   });
   const [datosCli, setDatosCli] = useState({ puntos: 0, historial: [], pedidos: [], canjes: [] });
+  const VERSION_LOCAL_APP = '1.0.0';
+const [sucursales, setSucursales] = useState([{ id: 1, nombre: 'Sede Principal', direccion: '', activa: true }]);
+const [sucursalActiva, setSucursalActiva] = useState({ id: 1, nombre: 'Sede Principal', direccion: '', activa: true });
+const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
+  
   const [pedidosAdmin, setPedidosAdmin] = useState([]);
   const [carrito, setCarrito] = useState([]);
   const [tipoEntrega, setTipoEntrega] = useState('DELIVERY');
@@ -219,15 +224,27 @@ export default function App() {
     }
   }
 
-  async function cargarBase() {
+    async function cargarBase() {
     try {
-      const [cat, pr, rec, cfg] = await Promise.all([obtenerCatalogo(true), obtenerPromociones(true), obtenerRecompensas(true), obtenerConfigPagos()]);
+      const [cat, pr, rec, cfg, sucs] = await Promise.all([
+        obtenerCatalogo(true),
+        obtenerPromociones(true),
+        obtenerRecompensas(),
+        obtenerConfigPagos(),
+        cargarSucursales()
+      ]);
       setCatalogo(cat || []);
       setPromos(pr || []);
       setRecompensas(rec || []);
       if (cfg) setCfgPagos(prev => ({ ...prev, ...cfg }));
+      const activas = (sucs || []).filter(s => s.activa !== false);
+      if (activas.length > 0) {
+        setSucursales(activas);
+        setSucursalActiva(prev => activas.find(s => s.id === prev?.id) || activas[0]);
+      }
     } catch (e) {}
-  }
+    }
+  
     async function cargarTodoUsuario() {
     try {
       await cargarBase();
@@ -445,6 +462,7 @@ export default function App() {
       const dirCompleta = tipoEntrega === 'DELIVERY' ? `${direccion.trim() || 'Ubicación GPS'}|${linkMaps}` : 'Recojo en local';
       const pedCreado = await crearNuevoPedido({
         cliente_id: usuario.id,
+        sucursal_id: sucursalActiva?.id || 1,
         tipo_entrega: tipoEntrega,
         metodo_pago: metodoPago,
         distrito: tipoEntrega === 'DELIVERY' ? (distrito.trim() || 'Delivery GPS') : 'Local',
@@ -645,6 +663,53 @@ export default function App() {
           cantidadCarrito={cantTotalCarrito}
           abrirCarrito={() => setVista('carrito')}
         />
+        {cfgPagos.version_app && cfgPagos.version_app !== VERSION_LOCAL_APP && !!cfgPagos.url_actualizacion && (
+          <View style={{ backgroundColor: '#1E1B4B', borderWidth: 1.5, borderColor: '#60A5FA', borderRadius: 12, padding: 12, marginBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '900' }}>🔄 NUEVA VERSIÓN DISPONIBLE ({cfgPagos.version_app})</Text>
+              <Text style={{ color: '#E5E7EB', fontSize: 11, marginTop: 2 }}>Toca el botón para instalar la última mejora.</Text>
+            </View>
+            <TouchableOpacity
+              style={{ backgroundColor: '#2563EB', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
+              onPress={() => Linking.openURL(cfgPagos.url_actualizacion)}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>Actualizar App</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {sucursales.length > 1 && (
+          <View style={{ marginBottom: 10 }}>
+            <TouchableOpacity
+              style={{ backgroundColor: TARJETA, borderWidth: 1, borderColor: DORADO, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+              onPress={() => setMostrarSelSucursal(!mostrarSelSucursal)}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                📍 Sucursal: <Text style={{ color: DORADO, fontWeight: '900' }}>{sucursalActiva?.nombre || 'Sede Principal'}</Text>
+              </Text>
+              <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>{mostrarSelSucursal ? '▲' : 'Cambiar ▾'}</Text>
+            </TouchableOpacity>
+            {mostrarSelSucursal && (
+              <View style={{ backgroundColor: '#0B0C10', borderWidth: 1, borderColor: BORDE, borderRadius: 12, marginTop: 4, padding: 6 }}>
+                {sucursales.map(s => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, backgroundColor: s.id === sucursalActiva?.id ? '#2A0E0E' : 'transparent' }}
+                    onPress={() => {
+                      setSucursalActiva(s);
+                      setMostrarSelSucursal(false);
+                    }}
+                  >
+                    <Text style={{ color: s.id === sucursalActiva?.id ? DORADO : '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
+                      {s.id === sucursalActiva?.id ? '✅ ' : '🏪 '}{s.nombre}
+                    </Text>
+                    {!!s.direccion && <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{s.direccion}</Text>}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
 
         <View style={{
           flexDirection: 'row',
