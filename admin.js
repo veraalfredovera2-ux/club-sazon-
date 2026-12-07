@@ -890,7 +890,9 @@ const [modalInfo, setModalInfo] = useState(null);
                               style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                               onPress={async () => {
                                 try {
-                                  const sbUrl = 'https://supabase.co';
+                                  const host = ['pripxtsriyxhafevokjg', 'supabase', 'co'].join('.');
+                               const sbUrl = `https://${host}/rest/v1`;
+                                  
                                   const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB2i5o_Q_GSWxzwds';
                                   const res = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
                                     method: 'PATCH',
