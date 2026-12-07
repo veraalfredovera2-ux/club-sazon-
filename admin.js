@@ -47,6 +47,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
   const [busqCli, setBusqCli] = useState('');
   const [clavesNuevas, setClavesNuevas] = useState({});
   const [horariosEdit, setHorariosEdit] = useState({});
+  const [pagoCalculadoRider, setPagoCalculadoRider] = useState({});
   const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
   const [nuevaCatTexto, setNuevaCatTexto] = useState('');
   const [cfg, setCfg] = useState({
@@ -825,21 +826,158 @@ const [modalInfo, setModalInfo] = useState(null);
               <Text style={styles.textoBoton}>CREAR MOTORIZADO</Text>
             </TouchableOpacity>
           </View>
-          {riders.map(r => (
-            <View key={r.id} style={styles.tarjetaPedido}>
-              <Text style={styles.nombreProducto}>{r.nombre_completo}</Text>
-              <Text style={styles.descripcionPedido}>Tel: {r.telefono} • Clave: {r.password_hash}</Text>
-              <TextInput style={[styles.campo, { marginTop: 8 }]} value={horariosEdit[r.id] !== undefined ? horariosEdit[r.id] : (r.direccion_predeterminada || '')} onChangeText={v => setHorariosEdit({ ...horariosEdit, [r.id]: v })} />
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity style={[styles.boton, { flex: 1, backgroundColor: '#16A34A' }]} onPress={async () => { await actualizarHorarioMotorizado(r.id, horariosEdit[r.id] ?? r.direccion_predeterminada); await cargarTablas(); mostrarAviso('Actualizado', 'Horario guardado.'); }}>
-                  <Text style={styles.textoBoton}>Guardar horario</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.boton, { backgroundColor: '#991B1B', paddingHorizontal: 14 }]} onPress={() => confirmarEliminar('Eliminar motorizado', `¿Eliminar a "${r.nombre_completo}"?`, () => eliminarUsuarioAdmin(r.id))}>
-                  <Text style={styles.textoBoton}>Eliminar</Text>
-                </TouchableOpacity>
+                    {riders.map(r => {
+            const pedidosRider = pedidos.filter(p => p.rider_id === r.id && p.estado === 'Completado');
+            const pedidosEfectivoRider = pedidosRider.filter(p => p.metodo_pago === 'Efectivo');
+            const pendientesEfectivoRider = pedidosEfectivoRider.filter(p => p.estado_rider !== 'Liquidado en caja');
+            const efectivoRestante = pendientesEfectivoRider.reduce((acc, p) => acc + Number(p.total || 0), 0);
+            const efectivoYaEntregado = pedidosEfectivoRider
+              .filter(p => p.estado_rider === 'Liquidado en caja')
+              .reduce((acc, p) => acc + Number(p.total || 0), 0);
+            const sueldoTotalRider = pedidosRider.reduce(
+              (acc, p) => acc + Number(p.costo_delivery ?? cfg.tarifa_base ?? 4),
+              0
+            );
+            const netoAPagar = sueldoTotalRider - efectivoRestante;
+            const mostrarCalculo = !!pagoCalculadoRider[r.id];
+
+            return (
+              <View key={r.id} style={styles.tarjetaPedido}>
+                <Text style={styles.nombreProducto}>{r.nombre_completo}</Text>
+                <Text style={styles.descripcionPedido}>Tel: {r.telefono} · Clave: {r.password_hash}</Text>
+                <TextInput
+                  style={[styles.campo, { marginTop: 8 }]}
+                  value={horariosEdit[r.id] !== undefined ? horariosEdit[r.id] : (r.direccion_predeterminada || '')}
+                  onChangeText={v => setHorariosEdit({ ...horariosEdit, [r.id]: v })}
+                />
+
+                <View style={{ backgroundColor: '#0B0C10', borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: BORDE }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>💵 LIQUIDACIÓN DE EFECTIVO ({pendientesEfectivoRider.length} rest.)</Text>
+                    <Text style={{ color: efectivoRestante > 0 ? '#EF4444' : '#22C55E', fontSize: 13, fontWeight: '900' }}>
+                      Restante: S/ {efectivoRestante.toFixed(2)}
+                    </Text>
+                  </View>
+
+                  {pedidosEfectivoRider.length === 0 ? (
+                    <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>
+                  ) : (
+                    pedidosEfectivoRider.map(p => {
+                      const yaEntregado = p.estado_rider === 'Liquidado en caja';
+                      return (
+                        <View
+                          key={p.id}
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            paddingVertical: 6,
+                            borderTopWidth: 1,
+                            borderTopColor: '#1F2937'
+                          }}
+                        >
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                              {p.numero_pedido} · S/ {Number(p.total || 0).toFixed(2)}
+                            </Text>
+                            <Text style={{ color: yaEntregado ? '#22C55E' : '#FACC15', fontSize: 10, fontWeight: '800' }}>
+                              {yaEntregado ? '✅ Efectivo entregado' : '⏳ Pendiente en mano'}
+                            </Text>
+                          </View>
+
+                          {!yaEntregado && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                              onPress={async () => {
+                                try {
+                                  const sbUrl = 'https://supabase.co';
+                                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSB2i5o_Q_GSWxzwds';
+                                  const res = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                                    method: 'PATCH',
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                      apikey: sbKey,
+                                      Authorization: `Bearer ${sbKey}`,
+                                      Prefer: 'return=minimal'
+                                    },
+                                    body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
+                                  });
+                                  if (!res.ok) throw new Error('No se pudo descontar el pedido');
+                                  await recargar();
+                                  await cargarTablas();
+                                  mostrarAviso('Efectivo descontado', `Se marcó ${p.numero_pedido} (S/ ${Number(p.total || 0).toFixed(2)}) como efectivo entregado.`);
+                                } catch (e) {
+                                  mostrarAviso('Error', e.message);
+                                }
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✅ Efectivo entregado</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
+                    onPress={() => setPagoCalculadoRider({ ...pagoCalculadoRider, [r.id]: !mostrarCalculo })}
+                  >
+                    <Text style={styles.textoBoton}>💰 {mostrarCalculo ? 'OCULTAR CÁLCULO DE PAGO' : 'CALCULAR PAGO'}</Text>
+                  </TouchableOpacity>
+
+                  {mostrarCalculo && (
+                    <View style={{ backgroundColor: '#111827', borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: DORADO }}>
+                      <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginBottom: 6 }}>
+                        RESUMEN DE SUELDO — {r.nombre_completo.toUpperCase()}
+                      </Text>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <Text style={{ color: '#D1D5DB', fontSize: 12 }}>(+) Sueldo acumulado ({pedidosRider.length} entregas):</Text>
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>S/ {sueldoTotalRider.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <Text style={{ color: '#86EFAC', fontSize: 12 }}>Efectivo ya entregado en caja:</Text>
+                        <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '800' }}>S/ {efectivoYaEntregado.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <Text style={{ color: '#FCA5A5', fontSize: 12 }}>(-) Efectivo restante por entregar ({pendientesEfectivoRider.length} ped.):</Text>
+                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '900' }}>- S/ {efectivoRestante.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ height: 1, backgroundColor: BORDE, marginVertical: 6 }} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ color: DORADO, fontSize: 13, fontWeight: '900' }}>
+                          {netoAPagar >= 0 ? 'NETO A PAGAR AL RIDER:' : 'SALDO QUE DEBE EL RIDER:'}
+                        </Text>
+                        <Text style={{ color: netoAPagar >= 0 ? '#22C55E' : '#EF4444', fontSize: 16, fontWeight: '900' }}>
+                          S/ {Math.abs(netoAPagar).toFixed(2)}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.boton, { flex: 1, backgroundColor: '#16A34A' }]}
+                    onPress={async () => {
+                      await actualizarHorarioMotorizado(r.id, horariosEdit[r.id] ?? r.direccion_predeterminada);
+                      await cargarTablas();
+                      mostrarAviso('Actualizado', 'Horario guardado.');
+                    }}
+                  >
+                    <Text style={styles.textoBoton}>Guardar horario</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.boton, { backgroundColor: '#991B1B', paddingHorizontal: 14 }]}
+                    onPress={() => confirmarEliminar('Eliminar motorizado', `¿Eliminar a "${r.nombre_completo}"?`, () => eliminarUsuarioAdmin(r.id))}
+                  >
+                    <Text style={styles.textoBoton}>Eliminar</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
+                    
         </View>
       )}
                                                                                                                                                                 {sec === 'clientes' && (
