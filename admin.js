@@ -114,7 +114,7 @@ const [modalInfo, setModalInfo] = useState(null);
       if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
       cargarSucursales().then(s => setSucursalesAdmin(Array.isArray(s) ? s : [])).catch(() => setSucursalesAdmin([]));
       
-    } catch (e) {}
+    } catch (e) { mostrarAviso('Error cargando tablas', e.message); }
   }
   async function agregarCategoriaAdmin() {
     const limpia = nuevaCatTexto.replace(/[|~]/g, '').trim();
