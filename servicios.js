@@ -515,3 +515,32 @@ export async function canjearRecompensaCliente(clienteId, rec) {
     descripcion: `Canje: ${rec.titulo}`
   });
 }
+export async function cargarSucursales() {
+  const res = await apiSupabase('sucursales?select=*&order=id.asc');
+  return Array.isArray(res) ? res : [];
+}
+
+export async function crearSucursalAdmin(datos) {
+  return apiSupabase('sucursales', 'POST', {
+    nombre: String(datos.nombre || '').trim(),
+    direccion: String(datos.direccion || '').trim(),
+    lat: Number(datos.lat || 0),
+    lng: Number(datos.lng || 0),
+    telefono_whatsapp: String(datos.telefono_whatsapp || '').trim(),
+    yape: String(datos.yape || '').trim(),
+    plin: String(datos.plin || '').trim(),
+    activa: true
+  });
+}
+
+export async function actualizarSucursalAdmin(id, datos) {
+  return apiSupabase(`sucursales?id=eq.${id}`, 'PATCH', datos);
+}
+
+export async function eliminarSucursalAdmin(id) {
+  return apiSupabase(`sucursales?id=eq.${id}`, 'DELETE');
+}
+
+export async function asignarSucursalUsuarioAdmin(id, sucursalId) {
+  return apiSupabase(`perfiles?id=eq.${id}`, 'PATCH', { sucursal_id: Number(sucursalId || 1) });
+}
