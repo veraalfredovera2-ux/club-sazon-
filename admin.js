@@ -1,1 +1,1455 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, TextInput, ScrollView, Image, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { styles, DORADO, ROJO, FONDO, TARJETA, BORDE } from './estilos';
+import {
+  categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas,
+  obtenerConfigPagos, guardarConfigPagos, guardarPlatoAdmin, eliminarPlatoAdmin,
+  guardarPromoAdmin, eliminarPromoAdmin, guardarRecompensaAdmin, eliminarRecompensaAdmin,
+  cambiarEstadoPedido, eliminarPedidoAdmin, subirImagenStorage,
+  obtenerMotorizados, crearMotorizadoAdmin, actualizarHorarioMotorizado,
+  obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
+  recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY, cargarSucursales, crearSucursalAdmin, eliminarSucursalAdmin, asignarSucursalUsuarioAdmin
+} from './servicios';
+import { seleccionarImagenGaleria } from './avisos';
+import * as PushMod from './push';
 
+function IconoAdminGrid({ tipo }) {
+  const mapaIconos = {
+    pedidos: 'receipt-outline',
+    platos: 'restaurant-outline',
+    promos: 'flame-outline',
+    ofertas: 'pricetag-outline',
+    novedades: 'sparkles-outline',
+    puntos: 'gift-outline',
+    riders: 'bicycle-outline',
+    clientes: 'people-outline',
+    pagos: 'card-outline',
+    config: 'settings-outline',
+      sucursales: 'storefront-outline',
+    historial: 'stats-chart-outline',
+    salir: 'log-out-outline'
+  };
+    return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
+}
+
+export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
+  const [sec, setSec] = useState('inicio');
+  const [catalogo, setCatalogo] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [recompensas, setRecompensas] = useState([]);
+  const [canjesAdmin, setCanjesAdmin] = useState([]);
+  const [subTabPremios, setSubTabPremios] = useState('canjes');
+  const [periodoCanje, setPeriodoCanje] = useState('hoy');
+  const [periodoVenta, setPeriodoVenta] = useState('hoy');
+  const [periodoPedido, setPeriodoPedido] = useState('activos');
+  const [riders, setRiders] = useState([]);
+  const [clientes, setClientes] = useState([]);
+  const [busqCli, setBusqCli] = useState('');
+  const [clavesNuevas, setClavesNuevas] = useState({});
+  const [horariosEdit, setHorariosEdit] = useState({});
+  const [pagoCalculadoRider, setPagoCalculadoRider] = useState({});
+  const [sucursalesAdmin, setSucursalesAdmin] = useState([]);
+const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
+  const [mostrarFormSucursal, setMostrarFormSucursal] = useState(false);
+const [sucursalDetalle, setSucursalDetalle] = useState(null);
+const [vistaCartera, setVistaCartera] = useState('resumen');
+  const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
+  const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
+  const [nuevaCatTexto, setNuevaCatTexto] = useState('');
+  const [cfg, setCfg] = useState({
+    titularLimpio: 'Club Sazón', qr_yape: '', qr_plin: '',
+    local_lat: '-12.069706', local_lng: '-77.033827',
+    tarifa_base: '4.00', tarifa_km: '1.50', local_cerrado: false,
+    puntos_rider: '10', hora_apertura: '12:00 PM', hora_cierre: '11:00 PM',
+    turno_dia_apertura: '06:00 AM', turno_dia_cierre: '12:00 PM',
+    turno_noche_apertura: '07:00 PM', turno_noche_cierre: '12:00 AM',
+    categorias_lista: categorias.filter(c => c !== 'Todas')
+  });
+  const [editProd, setEditProd] = useState(null);
+  const [editPromo, setEditPromo] = useState(null);
+  const [editRec, setEditRec] = useState(null);
+  const [subiendoImg, setSubiendoImg] = useState(false);
+  const [imgPreview, setImgPreview] = useState(null);
+  const [modalConfirm, setModalConfirm] = useState(null);
+const [modalInfo, setModalInfo] = useState(null);
+  const [sonidoActivo, setSonidoActivo] = useState(true);
+  const idsConocidosRef = useRef(null);
+
+    useEffect(() => {
+    cargarTablas();
+    if (sec === 'config') return;
+    const tTablas = setInterval(cargarTablas, 3000);
+    return () => clearInterval(tTablas);
+  }, [sec]);
+  
+  useEffect(() => {
+    const lista = pedidos || [];
+    if (idsConocidosRef.current === null) {
+      idsConocidosRef.current = new Set(lista.map(p => p.id));
+      return;
+    }
+    const nuevos = lista.filter(p => !idsConocidosRef.current.has(p.id) && p.estado === 'Pendiente');
+    lista.forEach(p => idsConocidosRef.current.add(p.id));
+        if (nuevos.length > 0 && sonidoActivo) {
+      if (PushMod.sonarAlertaPedido) PushMod.sonarAlertaPedido();
+      else if (PushMod.reproducirTimbreAlerta) PushMod.reproducirTimbreAlerta();
+      if (PushMod.mostrarNotificacionLocalNativa) {
+        PushMod.mostrarNotificacionLocalNativa(
+          'Nuevo pedido en Club Sazón!',
+          `Pedido ${nuevos.at(0).numero_pedido} por S/ ${(Number(nuevos.at(0).total || 0)).toFixed(2)}`
+        );
+      }
+        }
+    
+  }, [pedidos, sonidoActivo]);
+
+  async function cargarTablas() {
+    try {
+            const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+      const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
+        obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
+        obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
+        fetch(`${SUPABASE_URL}/rest/v1/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json())
+      ]);
+      setCatalogo(c); setPromos(pr); setRecompensas(rec);
+      setRiders(rds); setClientes(clis);
+      setCanjesAdmin(Array.isArray(cjsRes) ? cjsRes : []);
+      if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
+      cargarSucursales().then(s => setSucursalesAdmin(Array.isArray(s) ? s : [])).catch(() => setSucursalesAdmin([]));
+      
+    } catch (e) { mostrarAviso('Error cargando tablas', e.message); }
+  }
+  async function agregarCategoriaAdmin() {
+    const limpia = nuevaCatTexto.replace(/[|~]/g, '').trim();
+    if (!limpia) return mostrarAviso('Campo vacío', 'Escribe el nombre de la categoría.');
+    const listaActual = Array.isArray(cfg.categorias_lista) ? cfg.categorias_lista : categorias.filter(c => c !== 'Todas');
+    if (listaActual.some(c => c.toLowerCase() === limpia.toLowerCase())) {
+      return mostrarAviso('Ya existe', 'Esa categoría ya está creada.');
+    }
+    const nuevaLista = [...listaActual, limpia];
+    const cfgNueva = { ...cfg, categorias_lista: nuevaLista };
+    setCfg(cfgNueva);
+    setNuevaCatTexto('');
+    await guardarConfigPagos(cfgNueva);
+    await recargar();
+    mostrarAviso('Categoría creada', `Se agregó "${limpia}" al menú.`);
+  }
+
+  async function eliminarCategoriaAdmin(catNombre) {
+    const listaActual = Array.isArray(cfg.categorias_lista) ? cfg.categorias_lista : [];
+    const nuevaLista = listaActual.filter(c => c !== catNombre);
+    const cfgNueva = { ...cfg, categorias_lista: nuevaLista };
+    setCfg(cfgNueva);
+    await guardarConfigPagos(cfgNueva);
+    await recargar();
+  }
+  function confirmarEliminar(titulo, mensaje, onConfirm) {
+    setModalConfirm({ titulo, mensaje, onConfirm });
+  }
+    function mostrarAviso(titulo, mensaje) {
+    setModalInfo({ titulo, mensaje });
+    }
+
+  async function manejarSubida(callbackUrl) {
+    try {
+      const sel = await seleccionarImagenGaleria();
+      if (!sel) return;
+      setSubiendoImg(true);
+      const url = await subirImagenStorage(sel);
+      setSubiendoImg(false);
+      if (url) {
+        callbackUrl(url);
+        mostrarAviso('Foto cargada', 'La imagen se subió correctamente.');
+      } else {
+        mostrarAviso('Aviso', 'No se pudo obtener el enlace de la imagen.');
+      }
+    } catch (e) {
+      setSubiendoImg(false);
+      mostrarAviso('Error al subir foto', e.message);
+    }
+  }
+    function capturarUbicacionLocalGPS() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return mostrarAviso('GPS no disponible', 'Activa la ubicación en tu dispositivo e inténtalo de nuevo.');
+    }
+    mostrarAviso('Obteniendo GPS...', 'Detectando coordenadas exactas del local.');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        setCfg(prev => ({ ...prev, local_lat: lat, local_lng: lng }));
+        mostrarAviso('✅ Ubicación del local capturada', `Latitud: ${lat}\nLongitud: ${lng}\n\nPulsa "GUARDAR CONFIGURACIÓN" para aplicarla.`);
+      },
+      () => mostrarAviso('Permiso de ubicación', 'Permite el acceso al GPS en tu navegador o teléfono.'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+    }
+  
+    const hoy = new Date().toDateString();
+  const pedidosHoy = pedidos.filter(p => new Date(p.creado_en).toDateString() === hoy && p.estado !== 'Cancelado');
+  const ventasHoy = pedidosHoy.reduce((a, p) => a + Number(p.total || 0), 0);
+  const pendientes = pedidos.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado');
+  const historial = pedidos.filter(p => p.estado === 'Completado' || p.estado === 'Cancelado');
+  const canjesPendientes = (canjesAdmin || []).filter(c => c.estado === 'Pendiente' || c.estado === 'Solicitado');
+  const catsDisponibles = Array.isArray(cfg.categorias_lista) && cfg.categorias_lista.length > 0
+    ? cfg.categorias_lista
+    : categorias.filter(c => c !== 'Todas');
+
+  const botonesGrid = [
+    { id: 'pedidos', tipo: 'pedidos', label: 'Pedidos', badge: pendientes.length },
+    { id: 'platos', tipo: 'platos', label: 'Productos', badge: 0 },
+    { id: 'promos', tipo: 'promos', label: 'Promociones', badge: 0 },
+    { id: 'ofertas', tipo: 'ofertas', label: 'Ofertas', badge: 0 },
+    { id: 'novedades', tipo: 'novedades', label: 'Novedades', badge: 0 },
+    { id: 'puntos', tipo: 'puntos', label: 'Premios', badge: canjesPendientes.length },
+    { id: 'riders', tipo: 'riders', label: 'Motorizados', badge: 0 },
+    { id: 'clientes', tipo: 'clientes', label: 'Clientes / Claves', badge: 0 },
+    { id: 'pagos', tipo: 'pagos', label: 'Métodos de pago', badge: 0 },
+    { id: 'config', tipo: 'config', label: 'Config. negocio', badge: 0 },
+    { id: 'sucursales', tipo: 'sucursales', label: 'Sucursales', badge: sucursalesAdmin.length },
+    { id: 'historial', tipo: 'historial', label: 'Historial ventas', badge: 0 },
+    { id: 'salir', tipo: 'salir', label: 'Cerrar sesión', badge: 0 }
+  ];
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      {imgPreview && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.92)', zIndex: 999, justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+          <Image source={{ uri: imgPreview }} style={{ width: '100%', height: 420, borderRadius: 16, resizeMode: 'contain' }} />
+          <TouchableOpacity style={[styles.boton, { marginTop: 16, paddingHorizontal: 28 }]} onPress={() => setImgPreview(null)}>
+            <Text style={styles.textoBoton}>CERRAR COMPROBANTE</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {modalConfirm && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.88)', zIndex: 1000, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 380, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>CLUB SAZÓN</Text>
+              </View>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', flex: 1 }}>{modalConfirm.titulo}</Text>
+            </View>
+            <Text style={{ color: '#E5E7EB', fontSize: 14, lineHeight: 20, marginBottom: 18 }}>{modalConfirm.mensaje}</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={() => setModalConfirm(null)}
+              >
+                <Text style={{ color: '#E5E7EB', fontWeight: '800', fontSize: 13 }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: ROJO, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={async () => {
+                  const fn = modalConfirm.onConfirm;
+                  setModalConfirm(null);
+                  try { await fn(); await cargarTablas(); } catch (e) { mostrarAviso('Error', e.message); }
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Sí, confirmar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+                        {modalInfo && (
+        <View style={{ position: typeof document !== 'undefined' ? 'fixed' : 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1100, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 360, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>CLUB SAZÓN</Text>
+              </View>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', flex: 1 }}>{modalInfo.titulo}</Text>
+            </View>
+            <Text style={{ color: '#E5E7EB', fontSize: 14, lineHeight: 20, marginBottom: 18 }}>{modalInfo.mensaje}</Text>
+            <TouchableOpacity
+              style={{ backgroundColor: ROJO, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+              onPress={() => setModalInfo(null)}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Entendido</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+        
+      <View style={styles.tarjeta}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <Text style={styles.subtitulo}>ADMINISTRACIÓN</Text>
+            <Text style={[styles.titulo, { marginBottom: 0 }]}>Panel Principal</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={() => { const next = !sonidoActivo; setSonidoActivo(next); if (next) reproducirTimbreAlerta(); }}
+              style={{ backgroundColor: sonidoActivo ? '#16A34A' : '#374151', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
+            >
+              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{sonidoActivo ? '🔔' : '🔕'}</Text>
+            </TouchableOpacity>
+            {sec !== 'inicio' && (
+              <TouchableOpacity style={[styles.botonSecundario, { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }]} onPress={() => setSec('inicio')}>
+                <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>← MENÚ</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </View>
+
+      {sec === 'inicio' && (
+        <View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <View style={{ flex: 1, backgroundColor: TARJETA, borderWidth: 1, borderColor: BORDE, borderRadius: 14, paddingVertical: 12, alignItems: 'center' }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>PEDIDOS HOY</Text>
+              <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900', marginTop: 2 }}>{pedidosHoy.length}</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: TARJETA, borderWidth: 1, borderColor: BORDE, borderRadius: 14, paddingVertical: 12, alignItems: 'center' }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>PENDIENTES</Text>
+              <Text style={{ color: ROJO, fontSize: 20, fontWeight: '900', marginTop: 2 }}>{pendientes.length}</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: TARJETA, borderWidth: 1, borderColor: BORDE, borderRadius: 14, paddingVertical: 12, alignItems: 'center' }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>VENTAS HOY</Text>
+              <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>S/ {ventasHoy.toFixed(0)}</Text>
+            </View>
+          </View>
+
+          <View style={styles.cuadricula3}>
+            {botonesGrid.map(b => (
+              <TouchableOpacity
+                key={b.id}
+                style={[styles.itemCuadricula, b.id === 'salir' && { borderColor: '#374151' }]}
+                onPress={() => b.id === 'salir' ? cerrarSesion() : setSec(b.id)}
+              >
+                {b.badge > 0 && (
+                  <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: ROJO, borderRadius: 12, minWidth: 22, height: 22, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center', zIndex: 5 }}>
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{b.badge}</Text>
+                  </View>
+                )}
+                <View style={styles.iconoCuadriculaBox}>
+                  <IconoAdminGrid tipo={b.tipo} />
+                </View>
+                <Text style={[styles.labelCuadricula, { color: '#FFFFFF', fontWeight: '800' }]}>{b.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+                  {sec === 'pedidos' && (() => {
+        const ahoraLima = new Date(Date.now() - 4 * 3600 * 1000);
+        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 4 * 3600 * 1000;
+        const msDia = 24 * 3600 * 1000;
+        const inicioAyerUtc = inicioHoyUtc - msDia;
+        const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
+        const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
+        const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
+        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 4 * 3600 * 1000;
+        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 4 * 3600 * 1000;
+        const tsP = (p) => new Date(p.creado_en).getTime();
+
+        const ordenarCola = (lista) => {
+          const sinCancelados = lista.filter(p => p.estado !== 'Cancelado');
+          const nuevosPend = sinCancelados.filter(p => p.estado === 'Pendiente').sort((a, b) => tsP(b) - tsP(a));
+          const enProceso = sinCancelados.filter(p => p.estado !== 'Pendiente' && p.estado !== 'Completado').sort((a, b) => tsP(a) - tsP(b));
+          const completados = sinCancelados.filter(p => p.estado === 'Completado').sort((a, b) => tsP(b) - tsP(a));
+          return [...nuevosPend, ...enProceso, ...completados];
+        };
+
+        const pActivos = ordenarCola(pendientes);
+        const pHoy = ordenarCola(pedidos.filter(p => tsP(p) >= inicioHoyUtc));
+        const pAyer = ordenarCola(pedidos.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc));
+        const pEstaSem = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaUtc));
+        const pSemPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
+        const pEsteMes = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesUtc));
+        const pMesPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
+        const pCancelados = pedidos.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
+
+        const mapaP = {
+          activos: { titulo: 'En curso', lista: pActivos },
+          hoy: { titulo: 'Hoy', lista: pHoy },
+          ayer: { titulo: 'Ayer', lista: pAyer },
+          esta_semana: { titulo: 'Esta semana', lista: pEstaSem },
+          semana_pasada: { titulo: 'Semana pasada', lista: pSemPas },
+          este_mes: { titulo: 'Este mes', lista: pEsteMes },
+          mes_pasado: { titulo: 'Mes pasado', lista: pMesPas },
+          cancelados: { titulo: 'Cancelados', lista: pCancelados }
+        };
+        const infoP = mapaP[periodoPedido] || mapaP.activos;
+
+        const siguientePaso = (st) => {
+          if (st === 'Pendiente') return { next: 'Aceptado', texto: '✅ ACEPTAR PEDIDO', color: '#16A34A' };
+          if (st === 'Aceptado') return { next: 'En preparación', texto: '🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
+          if (st === 'Preparando' || st === 'En preparación') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
+          if (st === 'Listo') return { next: 'Completado', texto: '🏁 COMPLETAR / ENTREGAR PEDIDO', color: '#16A34A' };
+          return null;
+        };
+                            return (
+          <View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {[
+                { id: 'activos', titulo: 'En curso (activos)', cant: pActivos.length },
+                { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
+                { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
+                { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
+                { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
+                { id: 'este_mes', titulo: 'Este mes', cant: pEsteMes.length },
+                { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length },
+                { id: 'cancelados', titulo: 'Cancelados / Devueltos', cant: pCancelados.length }
+              ].map(item => (
+                <TouchableOpacity key={item.id} onPress={() => setPeriodoPedido(item.id)} style={{ width: '48%', backgroundColor: periodoPedido === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoPedido === item.id ? (item.id === 'cancelados' ? ROJO : DORADO) : BORDE, borderRadius: 12, padding: 10 }}>
+                  <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                  <Text style={{ color: item.id === 'cancelados' ? '#FCA5A5' : DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} pedidos</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.titulo}>PEDIDOS: {infoP.titulo.toUpperCase()} ({infoP.lista.length})</Text>
+            {infoP.lista.length === 0 ? (
+              <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin pedidos en este periodo.</Text></View>
+            ) : (
+              infoP.lista.map(p => {
+                const paso = siguientePaso(p.estado);
+                const telCli = String(p.perfiles?.telefono || '').replace(/\D/g, '');
+                return (
+                  <View key={p.id} style={[styles.tarjetaPedido, { borderColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Cancelado' ? '#7F1D1D' : BORDE, borderWidth: 1.5 }]}>
+                    <View style={styles.filaEntre}>
+                      <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900', fontSize: 16 }]}>{p.numero_pedido} • {p.perfiles?.nombre_completo || 'Cliente'}</Text>
+                      <View style={{ backgroundColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Completado' ? '#16A34A' : p.estado === 'Cancelado' ? '#991B1B' : '#1E293B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11 }}>{p.estado}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.descripcionPedido}>Tel: {p.perfiles?.telefono || ''} • {p.tipo_entrega} • Pago: {p.metodo_pago}</Text>
+                    {!!p.direccion && <Text style={styles.descripcionPedido}>Dir: {String(p.direccion).split('|').at(0)}</Text>}
+                    {!!p.estado_rider && <Text style={[styles.descripcionPedido, { color: DORADO, fontWeight: '800' }]}>Motorizado: {p.estado_rider}</Text>}
+                    {Array.isArray(p.pedido_detalles) && p.pedido_detalles.length > 0 && (
+                      <View style={{ backgroundColor: '#0B0C10', borderRadius: 10, padding: 8, marginTop: 6 }}>
+                        {p.pedido_detalles.map((d, idx) => (
+                          <Text key={idx} style={{ color: '#E5E7EB', fontSize: 12 }}>• {d.cantidad}x {d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || 'Producto'} (S/ {Number(d.subtotal || 0).toFixed(2)})</Text>
+                        ))}
+                      </View>
+                    )}
+                    <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', marginTop: 8 }}>Total: S/ {Number(p.total).toFixed(2)}</Text>
+                                    {(() => {
+                  const urlPago = p.comprobante_url || p.captura_url || p.voucher_url || p.imagen_pago;
+                  if (!urlPago) return null;
+                  return (
+                    <View style={{ marginTop: 8, marginBottom: 4, backgroundColor: '#0B1220', borderWidth: 1, borderColor: '#3B82F6', borderRadius: 10, padding: 8 }}>
+                      <Text style={{ color: '#93C5FD', fontWeight: '800', fontSize: 11, marginBottom: 6 }}>🧾 COMPROBANTE DE PAGO EN LÍNEA:</Text>
+                      <Image source={{ uri: urlPago }} style={{ width: '100%', height: 180, borderRadius: 8, backgroundColor: '#111827' }} resizeMode="contain" />
+                      <TouchableOpacity
+                        style={{ marginTop: 6, backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
+                        onPress={() => Linking.openURL(urlPago)}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 ABRIR CAPTURA EN PANTALLA COMPLETA</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
+                    {!!telCli && (
+                      <TouchableOpacity style={[styles.boton, { backgroundColor: '#0F766E', marginTop: 8 }]} onPress={() => { if (typeof window !== 'undefined') window.open(`https://wa.me{telCli}`, '_blank'); }}>
+                        <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
+                      </TouchableOpacity>
+                    )}
+                                  {paso && (
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: paso.color, marginTop: 8 }]}
+                        onPress={async () => {
+                          try {
+                            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                            const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
+                            const bodyPatch = { estado: paso.next };
+                            if (paso.next === 'Completado') bodyPatch.estado_rider = 'Entregado';
+                            const r = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                              method: 'PATCH',
+                              headers: hdrs,
+                              body: JSON.stringify(bodyPatch)
+                            });
+                            if (!r.ok) throw new Error('Error al actualizar pedido');
+                                                        const ptsDetalles = Array.isArray(p.pedido_detalles)
+                              ? p.pedido_detalles.reduce((acc, d) => {
+                                  const prod = catalogo.find(x => x.id === d.producto_id || (x.nombre || '').toLowerCase() === (d.nombre_item || d.nombre || '').toLowerCase());
+                                  const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
+                                  return acc + ptsUnit * Number(d.cantidad || 1);
+                                }, 0)
+                              : 0;
+                            const ptsAcreditar = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
+                            if (paso.next === 'Completado' && p.cliente_id && ptsAcreditar > 0) {
+                              const cli = clientes.find(x => x.id === p.cliente_id);
+                              if (cli) {
+                                await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
+                                  method: 'PATCH',
+                                  headers: hdrs,
+                                  body: JSON.stringify({ puntos: Number(cli.puntos || 0) + ptsAcreditar })
+                                });
+                              }
+                            }
+                            
+                            await recargar();
+                            await cargarTablas();
+                            mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} → ${paso.next}`);
+                          } catch (e) {
+                            mostrarAviso('Error', e.message);
+                          }
+                        }}
+                      >
+                        <Text style={styles.textoBoton}>{paso.texto}</Text>
+                      </TouchableOpacity>
+                    )}
+                    {p.estado !== 'Cancelado' && (
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
+                                                onPress={() => confirmarEliminar(
+                          'Cancelar / Devolver pedido',
+                          `¿Cancelar el pedido ${p.numero_pedido}?\n\nSe descontarán automáticamente los puntos correspondientes a esta compra del saldo del cliente.`,
+                          async () => {
+                            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                            const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
+                            await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                              method: 'PATCH',
+                              headers: hdrs,
+                              body: JSON.stringify({ estado: 'Cancelado', estado_rider: 'Cancelado' })
+                            });
+                                                        const cliId = p.cliente_id || p.usuario_id || p.perfiles?.id || clientes.find(x => x.telefono && x.telefono === p.perfiles?.telefono)?.id;
+                            let ptsDescontados = 0;
+                            if (cliId) {
+                              const ptsDetalles = Array.isArray(p.pedido_detalles)
+                                ? p.pedido_detalles.reduce((acc, d) => {
+                                    const nomDet = String(d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || '').trim().toLowerCase();
+                                    const prod = catalogo.find(x => x.id === d.producto_id || String(x.nombre || '').trim().toLowerCase() === nomDet);
+                                    const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
+                                    return acc + ptsUnit * Number(d.cantidad || 1);
+                                  }, 0)
+                                : 0;
+                              const ptsPedido = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : (ptsDetalles > 0 ? ptsDetalles : Math.floor(Number(p.total || 0)));
+                              if (ptsPedido > 0) {
+                                const resCli = await fetch(`${sbUrl}/perfiles?id=eq.${cliId}&select=puntos`, {
+                                  headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
+                                });
+                                const arrCli = resCli.ok ? await resCli.json() : [];
+                                const ptsActual = Number(arrCli.at(0)?.puntos || 0);
+                                const nuevoSaldo = Math.max(0, ptsActual - ptsPedido);
+                                ptsDescontados = ptsActual - nuevoSaldo;
+                                await fetch(`${sbUrl}/perfiles?id=eq.${cliId}`, {
+                                  method: 'PATCH',
+                                  headers: hdrs,
+                                  body: JSON.stringify({ puntos: nuevoSaldo })
+                                });
+                              }
+                            }
+                            
+                            await recargar();
+                            await cargarTablas();
+                            mostrarAviso(
+                              '✅ Pedido cancelado',
+                              ptsDescontados > 0
+                                ? `Se canceló ${p.numero_pedido} y se descontaron -${ptsDescontados} pts al cliente.`
+                                : `El pedido ${p.numero_pedido} fue cancelado.`
+                            );
+                          }
+                        )}
+                                                  
+                      >
+                        <Text style={styles.textoBoton}>✕ CANCELAR / DEVOLVER PEDIDO</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })
+            )}
+          </View>
+        );
+      })()}
+        
+      {sec === 'platos' && (
+        <View>
+          <View style={[styles.tarjetaPedido, { borderColor: BORDE, marginBottom: 12 }]}>
+            <Text style={[styles.nombreProducto, { color: DORADO, marginBottom: 6 }]}>CATEGORÍAS DEL MENÚ</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput style={[styles.campo, { flex: 1, marginBottom: 0 }]} placeholder="Ej: Desayunos, Bebidas, Combos..." placeholderTextColor="#6B7280" value={nuevaCatTexto} onChangeText={setNuevaCatTexto} />
+              <TouchableOpacity style={[styles.boton, { marginTop: 0, paddingHorizontal: 14 }]} onPress={agregarCategoriaAdmin}>
+                <Text style={styles.textoBoton}>+ CREAR</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+              {catsDisponibles.map(catItem => (
+                <View key={catItem} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#1F2937', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, gap: 6 }}>
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>{catItem}</Text>
+                  <TouchableOpacity onPress={() => confirmarEliminar('Eliminar categoría', `¿Quitar "${catItem}"?`, () => eliminarCategoriaAdmin(catItem))}>
+                    <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 12 }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <TouchableOpacity style={styles.boton} onPress={() => setEditProd({ nombre: '', descripcion: '', categoria: catsDisponibles.at(0) || 'Platos', precio: '', puntos_otorga: '10', imagen_url: '', activo: true })}>
+            <Text style={styles.textoBoton}>+ NUEVO PLATO</Text>
+          </TouchableOpacity>
+          {editProd && (
+            <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
+              <TextInput style={styles.campo} placeholder="Nombre del plato" placeholderTextColor="#6B7280" value={editProd.nombre} onChangeText={v => setEditProd({ ...editProd, nombre: v })} />
+              <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editProd.descripcion} onChangeText={v => setEditProd({ ...editProd, descripcion: v })} />
+              <Text style={[styles.subtitulo, { marginBottom: 6 }]}>ELIGE CATEGORÍA:</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {catsDisponibles.map(c => (
+                  <TouchableOpacity key={c} style={[styles.chipCategoria, editProd.categoria === c && styles.chipActivo]} onPress={() => setEditProd({ ...editProd, categoria: c })}>
+                    <Text style={[styles.textoChip, editProd.categoria === c && styles.textoChipActivo]}>{c}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput style={styles.campo} placeholder="Precio S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editProd.precio)} onChangeText={v => setEditProd({ ...editProd, precio: v })} />
+              <TextInput style={styles.campo} placeholder="Puntos que otorga" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editProd.puntos_otorga)} onChangeText={v => setEditProd({ ...editProd, puntos_otorga: v })} />
+              <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditProd({ ...editProd, imagen_url: url }))} disabled={subiendoImg}>
+                <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+              </TouchableOpacity>
+              <TextInput style={styles.campo} placeholder="O pega URL de imagen (opcional)" placeholderTextColor="#6B7280" value={editProd.imagen_url} onChangeText={v => setEditProd({ ...editProd, imagen_url: v })} />
+              <TouchableOpacity style={styles.boton} onPress={async () => { await guardarPlatoAdmin(editProd); setEditProd(null); await cargarTablas(); mostrarAviso('Guardado', 'Producto actualizado.'); }}>
+                <Text style={styles.textoBoton}>GUARDAR PRODUCTO</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditProd(null)}>
+                <Text style={styles.textoBotonSecundario}>Cancelar</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+                      {catalogo.map(p => (
+            <View key={p.id} style={styles.tarjetaPedido}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {!!p.imagen_url && <Image source={{ uri: p.imagen_url }} style={{ width: 54, height: 54, borderRadius: 10 }} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.nombreProducto}>{p.nombre}</Text>
+                  <Text style={styles.descripcionPedido}>{p.categoria} • S/ {Number(p.precio).toFixed(2)} • +{p.puntos_otorga} pts</Text>
+                </View>
+                <TouchableOpacity style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => setEditProd(p)}>
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={{ backgroundColor: '#991B1B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => confirmarEliminar('Eliminar producto', `¿Eliminar "${p.nombre}"?`, () => eliminarPlatoAdmin(p.id))}>
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Eliminar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {(sec === 'promos' || sec === 'ofertas' || sec === 'novedades') && (() => {
+        const tipoActual = sec === 'ofertas' ? 'oferta' : sec === 'novedades' ? 'novedad' : 'promo';
+        const tituloSec = sec === 'ofertas' ? 'OFERTAS' : sec === 'novedades' ? 'NOVEDADES' : 'PROMOCIONES';
+        const listaFiltrada = promos.filter(pr => {
+          const t = String(pr.tipo || '').toLowerCase();
+          if (tipoActual === 'oferta') return t === 'oferta';
+          if (tipoActual === 'novedad') return t === 'novedad';
+          return t !== 'oferta' && t !== 'novedad';
+        });
+        return (
+          <View>
+            <TouchableOpacity style={styles.boton} onPress={() => setEditPromo({ titulo: '', descripcion: '', tipo: tipoActual, descuento_porcentaje: '15', precio_promo: '', imagen_url: '', activa: true })}>
+              <Text style={styles.textoBoton}>+ NUEVA {tituloSec.slice(0, -1)}</Text>
+            </TouchableOpacity>
+            {editPromo && (
+              <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
+                <TextInput style={styles.campo} placeholder="Título" placeholderTextColor="#6B7280" value={editPromo.titulo} onChangeText={v => setEditPromo({ ...editPromo, titulo: v })} />
+                <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editPromo.descripcion} onChangeText={v => setEditPromo({ ...editPromo, descripcion: v })} />
+                <TextInput style={styles.campo} placeholder="Precio S/ (opcional)" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editPromo.precio_promo || '')} onChangeText={v => setEditPromo({ ...editPromo, precio_promo: v })} />
+                <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditPromo({ ...editPromo, imagen_url: url }))} disabled={subiendoImg}>
+                  <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+                </TouchableOpacity>
+                <TextInput style={styles.campo} placeholder="O pega URL de imagen (opcional)" placeholderTextColor="#6B7280" value={editPromo.imagen_url} onChangeText={v => setEditPromo({ ...editPromo, imagen_url: v })} />
+                <TouchableOpacity style={styles.boton} onPress={async () => { await guardarPromoAdmin({ ...editPromo, tipo: tipoActual }); setEditPromo(null); await cargarTablas(); mostrarAviso('Guardado', 'Publicación actualizada.'); }}>
+                  <Text style={styles.textoBoton}>GUARDAR</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditPromo(null)}>
+                  <Text style={styles.textoBotonSecundario}>Cancelar</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {listaFiltrada.length === 0 ? <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay registros en {tituloSec}.</Text></View> : listaFiltrada.map(pr => (
+              <View key={pr.id} style={styles.tarjetaPedido}>
+                {!!pr.imagen_url && <Image source={{ uri: pr.imagen_url }} style={{ width: '100%', height: 120, borderRadius: 10, marginBottom: 8 }} />}
+                <Text style={styles.nombreProducto}>{pr.titulo}</Text>
+                <Text style={styles.descripcionPedido}>{pr.descripcion}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => setEditPromo(pr)}>
+                    <Text style={{ color: '#FFF', fontSize: 11 }}>Editar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={{ backgroundColor: '#991B1B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => confirmarEliminar('Eliminar', `¿Eliminar "${pr.titulo}"?`, () => eliminarPromoAdmin(pr.id))}>
+                    <Text style={{ color: '#FFF', fontSize: 11 }}>Eliminar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        );
+      })()}
+              {sec === 'puntos' && (() => {
+        const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
+        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 5 * 3600 * 1000;
+        const msDia = 24 * 3600 * 1000;
+        const inicioAyerUtc = inicioHoyUtc - msDia;
+        const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
+        const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
+        const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
+        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
+        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
+        const tsC = (c) => new Date(c.creado_en).getTime();
+
+        const cHoy = canjesAdmin.filter(c => tsC(c) >= inicioHoyUtc);
+        const cAyer = canjesAdmin.filter(c => tsC(c) >= inicioAyerUtc && tsC(c) < inicioHoyUtc);
+        const cEstaSem = canjesAdmin.filter(c => tsC(c) >= inicioSemanaUtc);
+        const cSemPas = canjesAdmin.filter(c => tsC(c) >= inicioSemanaPasadaUtc && tsC(c) < inicioSemanaUtc);
+        const cEsteMes = canjesAdmin.filter(c => tsC(c) >= inicioMesUtc);
+        const cMesPas = canjesAdmin.filter(c => tsC(c) >= inicioMesPasadoUtc && tsC(c) < inicioMesUtc);
+
+        const mapaC = {
+          hoy: { titulo: 'Hoy', lista: cHoy },
+          ayer: { titulo: 'Ayer', lista: cAyer },
+          esta_semana: { titulo: 'Esta semana', lista: cEstaSem },
+          semana_pasada: { titulo: 'Semana pasada', lista: cSemPas },
+          este_mes: { titulo: 'Este mes', lista: cEsteMes },
+          mes_pasado: { titulo: 'Mes pasado', lista: cMesPas }
+        };
+        const infoC = mapaC[periodoCanje] || mapaC.hoy;
+
+        const marcarCanjeEntregado = async (canjeId) => {
+          try {
+            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+            await fetch(`${sbUrl}/canjes?id=eq.${canjeId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' },
+              body: JSON.stringify({ estado: 'Entregado' })
+            });
+            await cargarTablas();
+            mostrarAviso('✅ Canje entregado', 'El premio fue marcado como entregado al cliente.');
+          } catch (e) { mostrarAviso('Error', e.message); }
+        };
+
+        return (
+          <View>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => setSubTabPremios('canjes')} style={[styles.boton, { flex: 1, marginTop: 0, backgroundColor: subTabPremios === 'canjes' ? ROJO : TARJETA, borderWidth: 1, borderColor: subTabPremios === 'canjes' ? ROJO : BORDE }]}>
+                <Text style={styles.textoBoton}>🎁 CANJES ({canjesPendientes.length} pend.)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setSubTabPremios('catalogo')} style={[styles.boton, { flex: 1, marginTop: 0, backgroundColor: subTabPremios === 'catalogo' ? ROJO : TARJETA, borderWidth: 1, borderColor: subTabPremios === 'catalogo' ? ROJO : BORDE }]}>
+                <Text style={styles.textoBoton}>🏆 CREAR PREMIOS</Text>
+              </TouchableOpacity>
+            </View>
+                                                {subTabPremios === 'canjes' ? (
+              <View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {[
+                    { id: 'hoy', titulo: 'Hoy (se renueva c/día)', cant: cHoy.length },
+                    { id: 'ayer', titulo: 'Ayer', cant: cAyer.length },
+                    { id: 'esta_semana', titulo: 'Esta semana', cant: cEstaSem.length },
+                    { id: 'semana_pasada', titulo: 'Semana pasada', cant: cSemPas.length },
+                    { id: 'este_mes', titulo: 'Este mes', cant: cEsteMes.length },
+                    { id: 'mes_pasado', titulo: 'Mes pasado', cant: cMesPas.length }
+                  ].map(item => (
+                    <TouchableOpacity key={item.id} onPress={() => setPeriodoCanje(item.id)} style={{ width: '48%', backgroundColor: periodoCanje === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoCanje === item.id ? DORADO : BORDE, borderRadius: 12, padding: 10 }}>
+                      <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                      <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} canjes</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.titulo}>CANJES: {infoC.titulo.toUpperCase()} ({infoC.lista.length})</Text>
+                {infoC.lista.length === 0 ? (
+                  <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay canjes registrados en este periodo.</Text></View>
+                ) : (
+                  infoC.lista.map(cj => {
+                    const cliObj = clientes.find(x => x.id === cj.cliente_id) || {};
+                    const recObj = recompensas.find(x => x.id === cj.recompensa_id) || {};
+                    const pend = cj.estado === 'Pendiente' || cj.estado === 'Solicitado';
+                    return (
+                      <View key={cj.id} style={[styles.tarjetaPedido, { borderColor: pend ? DORADO : '#16A34A' }]}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text style={styles.nombreProducto}>{recObj.titulo || cj.nombre_recompensa || 'Premio canjeado'}</Text>
+                          <View style={{ backgroundColor: pend ? '#991B1B' : '#16A34A', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                            <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>{cj.estado}</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
+                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || 'N/A'} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
+                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
+                        {pend && (
+                          <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
+                            <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            ) : (
+              <View>
+                <TouchableOpacity style={styles.boton} onPress={() => setEditRec({ titulo: '', descripcion: '', puntos_requeridos: '500', stock: '10', imagen_url: '', activa: true })}>
+                  <Text style={styles.textoBoton}>+ NUEVO PREMIO CANJEABLE</Text>
+                </TouchableOpacity>
+                {editRec && (
+                  <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
+                    <TextInput style={styles.campo} placeholder="Nombre del premio" placeholderTextColor="#6B7280" value={editRec.titulo} onChangeText={v => setEditRec({ ...editRec, titulo: v })} />
+                    <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editRec.descripcion} onChangeText={v => setEditRec({ ...editRec, descripcion: v })} />
+                    <TextInput style={styles.campo} placeholder="Puntos requeridos" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editRec.puntos_requeridos)} onChangeText={v => setEditRec({ ...editRec, puntos_requeridos: v })} />
+                    <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditRec({ ...editRec, imagen_url: url }))} disabled={subiendoImg}>
+                      <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+                    </TouchableOpacity>
+                    <TextInput style={styles.campo} placeholder="O pega URL de imagen (opcional)" placeholderTextColor="#6B7280" value={editRec.imagen_url} onChangeText={v => setEditRec({ ...editRec, imagen_url: v })} />
+                    <TouchableOpacity style={styles.boton} onPress={async () => { await guardarRecompensaAdmin(editRec); setEditRec(null); await cargarTablas(); mostrarAviso('Guardado', 'Recompensa actualizada.'); }}>
+                      <Text style={styles.textoBoton}>GUARDAR PREMIO</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditRec(null)}>
+                      <Text style={styles.textoBotonSecundario}>Cancelar</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {recompensas.map(r => (
+                  <View key={r.id} style={styles.tarjetaPedido}>
+                    <Text style={styles.nombreProducto}>{r.titulo}</Text>
+                    <Text style={[styles.precioProducto, { color: DORADO }]}>{r.puntos_requeridos} puntos</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      <TouchableOpacity style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => setEditRec(r)}>
+                        <Text style={{ color: '#FFF', fontSize: 11 }}>Editar</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={{ backgroundColor: '#991B1B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }} onPress={() => confirmarEliminar('Eliminar premio', `¿Eliminar "${r.titulo}"?`, () => eliminarRecompensaAdmin(r.id))}>
+                        <Text style={{ color: '#FFF', fontSize: 11 }}>Eliminar</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })()}
+                            {sec === 'riders' && (
+        <View>
+          <View style={styles.tarjetaPedido}>
+            <Text style={styles.nombreProducto}>REGISTRAR NUEVO MOTORIZADO</Text>
+            <TextInput style={styles.campo} placeholder="Nombre completo" placeholderTextColor="#6B7280" value={nuevoRider.nombre_completo} onChangeText={v => setNuevoRider({ ...nuevoRider, nombre_completo: v })} />
+            <TextInput style={styles.campo} placeholder="Teléfono" placeholderTextColor="#6B7280" keyboardType="phone-pad" value={nuevoRider.telefono} onChangeText={v => setNuevoRider({ ...nuevoRider, telefono: v })} />
+            <TextInput style={styles.campo} placeholder="Contraseña de acceso" placeholderTextColor="#6B7280" value={nuevoRider.password} onChangeText={v => setNuevoRider({ ...nuevoRider, password: v })} />
+            <TextInput style={styles.campo} placeholder="Horario asignado" placeholderTextColor="#6B7280" value={nuevoRider.direccion_predeterminada} onChangeText={v => setNuevoRider({ ...nuevoRider, direccion_predeterminada: v })} />
+            <TouchableOpacity style={styles.boton} onPress={async () => { try { await crearMotorizadoAdmin(nuevoRider); setNuevoRider({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' }); await cargarTablas(); mostrarAviso('Creado', 'Motorizado registrado.'); } catch (e) { mostrarAviso('Error', e.message); } }}>
+              <Text style={styles.textoBoton}>CREAR MOTORIZADO</Text>
+            </TouchableOpacity>
+          </View>
+                    {riders.map(r => {
+            const pedidosRider = pedidos.filter(p => p.rider_id === r.id && p.estado === 'Completado');
+            const pedidosEfectivoRider = pedidosRider.filter(p => p.metodo_pago === 'Efectivo');
+            const pendientesEfectivoRider = pedidosEfectivoRider.filter(p => p.estado_rider !== 'Liquidado en caja');
+            const efectivoRestante = pendientesEfectivoRider.reduce((acc, p) => acc + Number(p.total || 0), 0);
+            const efectivoYaEntregado = pedidosEfectivoRider
+              .filter(p => p.estado_rider === 'Liquidado en caja')
+              .reduce((acc, p) => acc + Number(p.total || 0), 0);
+            const sueldoTotalRider = pedidosRider.reduce(
+              (acc, p) => acc + Number(p.costo_delivery ?? cfg.tarifa_base ?? 4),
+              0
+            );
+            const netoAPagar = sueldoTotalRider - efectivoRestante;
+            const mostrarCalculo = !!pagoCalculadoRider[r.id];
+
+            return (
+              <View key={r.id} style={styles.tarjetaPedido}>
+                <Text style={styles.nombreProducto}>{r.nombre_completo}</Text>
+                <Text style={styles.descripcionPedido}>Tel: {r.telefono} · Clave: {r.password_hash}</Text>
+                <TextInput
+                  style={[styles.campo, { marginTop: 8 }]}
+                  value={horariosEdit[r.id] !== undefined ? horariosEdit[r.id] : (r.direccion_predeterminada || '')}
+                  onChangeText={v => setHorariosEdit({ ...horariosEdit, [r.id]: v })}
+                />
+             {sucursalesAdmin.length > 0 && (
+               <View style={{ marginTop: 8 }}>
+                 <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 4 }}>📍 Sucursal asignada:</Text>
+                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                   {sucursalesAdmin.map(s => {
+                     const activa = Number(r.sucursal_id || 1) === Number(s.id);
+                     return (
+                       <TouchableOpacity
+                         key={s.id}
+                         style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: activa ? '#16A34A' : '#1F2937', borderWidth: 1, borderColor: activa ? '#86EFAC' : BORDE }}
+                         onPress={async () => {
+                           await asignarSucursalUsuarioAdmin(r.id, s.id);
+                           await cargarTablas();
+                           mostrarAviso('Sucursal asignada', `${r.nombre_completo} asignado a ${s.nombre}.`);
+                         }}
+                       >
+                         <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{activa ? '✅ ' : ''}{s.nombre}</Text>
+                       </TouchableOpacity>
+                     );
+                   })}
+                 </View>
+               </View>
+             )}
+               
+                <View style={{ backgroundColor: '#0B0C10', borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: BORDE }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>💵 LIQUIDACIÓN DE EFECTIVO ({pendientesEfectivoRider.length} rest.)</Text>
+                    <Text style={{ color: efectivoRestante > 0 ? '#EF4444' : '#22C55E', fontSize: 13, fontWeight: '900' }}>
+                      Restante: S/ {efectivoRestante.toFixed(2)}
+                    </Text>
+                  </View>
+
+                  {pedidosEfectivoRider.length === 0 ? (
+                    <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>
+                  ) : (
+                    pedidosEfectivoRider.map(p => {
+                      const yaEntregado = p.estado_rider === 'Liquidado en caja';
+                      return (
+                        <View
+                          key={p.id}
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            paddingVertical: 6,
+                            borderTopWidth: 1,
+                            borderTopColor: '#1F2937'
+                          }}
+                        >
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                              {p.numero_pedido} · S/ {Number(p.total || 0).toFixed(2)}
+                            </Text>
+                            <Text style={{ color: yaEntregado ? '#22C55E' : '#FACC15', fontSize: 10, fontWeight: '800' }}>
+                              {yaEntregado ? '✅ Efectivo entregado' : '⏳ Pendiente en mano'}
+                            </Text>
+                          </View>
+
+                          {!yaEntregado && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                              onPress={async () => {
+                                try {
+                                      const res = await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=eq.${p.id}`, {
+                                    method: 'PATCH',
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                      apikey: SUPABASE_KEY,
+                                      Authorization: `Bearer ${SUPABASE_KEY}`,
+                                      Prefer: 'return=minimal'
+                                    },
+                                    body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
+                                  });
+                                  
+                                  if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Error'); }
+                                    
+                                  await recargar();
+                                  await cargarTablas();
+                                  mostrarAviso('Efectivo descontado', `Se marcó ${p.numero_pedido} (S/ ${Number(p.total || 0).toFixed(2)}) como efectivo entregado.`);
+                                } catch (e) {
+                                  mostrarAviso('Error', e.message);
+                                }
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✅ Efectivo entregado</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
+                    onPress={() => setPagoCalculadoRider({ ...pagoCalculadoRider, [r.id]: !mostrarCalculo })}
+                  >
+                    <Text style={styles.textoBoton}>💰 {mostrarCalculo ? 'OCULTAR CÁLCULO DE PAGO' : 'CALCULAR PAGO'}</Text>
+                  </TouchableOpacity>
+
+                  {mostrarCalculo && (
+                    <View style={{ backgroundColor: '#111827', borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: DORADO }}>
+                      <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginBottom: 6 }}>
+                        RESUMEN DE SUELDO — {r.nombre_completo.toUpperCase()}
+                      </Text>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <Text style={{ color: '#D1D5DB', fontSize: 12 }}>(+) Sueldo acumulado ({pedidosRider.length} entregas):</Text>
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>S/ {sueldoTotalRider.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <Text style={{ color: '#86EFAC', fontSize: 12 }}>Efectivo ya entregado en caja:</Text>
+                        <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '800' }}>S/ {efectivoYaEntregado.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <Text style={{ color: '#FCA5A5', fontSize: 12 }}>(-) Efectivo restante por entregar ({pendientesEfectivoRider.length} ped.):</Text>
+                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '900' }}>- S/ {efectivoRestante.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ height: 1, backgroundColor: BORDE, marginVertical: 6 }} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ color: DORADO, fontSize: 13, fontWeight: '900' }}>
+                          {netoAPagar >= 0 ? 'NETO A PAGAR AL RIDER:' : 'SALDO QUE DEBE EL RIDER:'}
+                        </Text>
+                        <Text style={{ color: netoAPagar >= 0 ? '#22C55E' : '#EF4444', fontSize: 16, fontWeight: '900' }}>
+                          S/ {Math.abs(netoAPagar).toFixed(2)}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.boton, { flex: 1, backgroundColor: '#16A34A' }]}
+                    onPress={async () => {
+                      await actualizarHorarioMotorizado(r.id, horariosEdit[r.id] ?? r.direccion_predeterminada);
+                      await cargarTablas();
+                      mostrarAviso('Actualizado', 'Horario guardado.');
+                    }}
+                  >
+                    <Text style={styles.textoBoton}>Guardar horario</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.boton, { backgroundColor: '#991B1B', paddingHorizontal: 14 }]}
+                    onPress={() => confirmarEliminar('Eliminar motorizado', `¿Eliminar a "${r.nombre_completo}"?`, () => eliminarUsuarioAdmin(r.id))}
+                  >
+                    <Text style={styles.textoBoton}>Eliminar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })}
+                    
+                {sec === 'sucursales' && (
+          <View>
+            {!sucursalDetalle ? (
+              <View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <Text style={[styles.titulo, { marginBottom: 0 }]}>SUCURSALES ({sucursalesAdmin.length})</Text>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#16A34A', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
+                    onPress={() => setMostrarFormSucursal(!mostrarFormSucursal)}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                      {mostrarFormSucursal ? '✕ Cerrar' : '+ Nueva sucursal'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {mostrarFormSucursal && (
+                  <View style={styles.tarjetaPedido}>
+                    <Text style={[styles.nombreProducto, { marginBottom: 8 }]}>➕ CREAR NUEVA SUCURSAL</Text>
+                    <TextInput style={styles.campo} placeholder="Nombre (ej: Sede Lurín)" placeholderTextColor="#6B7280" value={nuevaSucursal.nombre} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, nombre: v })} />
+                    <TextInput style={styles.campo} placeholder="Dirección del local" placeholderTextColor="#6B7280" value={nuevaSucursal.direccion} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, direccion: v })} />
+                    <TextInput style={styles.campo} placeholder="WhatsApp del local" placeholderTextColor="#6B7280" value={nuevaSucursal.telefono_whatsapp} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, telefono_whatsapp: v })} />
+                    <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={nuevaSucursal.yape} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, yape: v })} />
+                    <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={nuevaSucursal.plin} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, plin: v })} />
+                    <TouchableOpacity
+                      style={[styles.boton, { backgroundColor: '#16A34A' }]}
+                      onPress={async () => {
+                        if (!nuevaSucursal.nombre.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre de la sucursal.');
+                        await crearSucursalAdmin(nuevaSucursal);
+                        setNuevaSucursal({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
+                        setMostrarFormSucursal(false);
+                        await cargarTablas();
+                        mostrarAviso('Sucursal creada', 'La nueva sede ya está lista.');
+                      }}
+                    >
+                      <Text style={styles.textoBoton}>🏪 GUARDAR SUCURSAL</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {sucursalesAdmin.map(s => {
+                  const pedsSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(s.id) && p.estado !== 'Cancelado');
+                  const totalSuc = pedsSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      style={[styles.tarjetaPedido, { borderColor: DORADO }]}
+                      onPress={() => { setSucursalDetalle(s); setVistaCarteraSuc('resumen'); setFiltroTransSuc('todos'); }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.nombreProducto}>🏪 {s.nombre}</Text>
+                          {!!s.direccion && <Text style={styles.descripcionPedido}>📍 {s.direccion}</Text>}
+                          <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 4 }}>{pedsSuc.length} pedidos · Toca para abrir Cartera</Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900' }}>S/ {totalSuc.toFixed(2)}</Text>
+                          <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '900', marginTop: 2 }}>Cartera →</Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (() => {
+                                      const todosSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(sucursalDetalle.id) && p.estado !== 'Cancelado');
+              const pendientesSuc = todosSuc.filter(p => p.estado !== 'Completado');
+              const saldoTotal = todosSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+              const saldoPendiente = pendientesSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+              const listaFiltrada = filtroTransSuc === 'pendientes' ? pendientesSuc : filtroTransSuc === 'completados' ? todosSuc.filter(p => p.estado === 'Completado') : todosSuc;
+              const gruposDia = listaFiltrada.reduce((acc, p) => {
+                const f = p.creado_en ? new Date(p.creado_en).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'long' }) : 'Sin fecha';
+                if (!acc[f]) acc[f] = [];
+                acc[f].push(p);
+                return acc;
+              }, {});
+              return (
+                <View>
+                  <TouchableOpacity
+                    style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}
+                    onPress={() => vistaCarteraSuc === 'transacciones' ? setVistaCarteraSuc('resumen') : setSucursalDetalle(null)}
+                  >
+                    <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900' }}>
+                      ← {vistaCarteraSuc === 'transacciones' ? `Volver a Cartera (${sucursalDetalle.nombre})` : 'Todas las sucursales'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {vistaCarteraSuc === 'resumen' ? (
+                    <View>
+                      <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 12, fontWeight: '800' }}>Saldo actual · {sucursalDetalle.nombre}</Text>
+                        <Text style={{ color: DORADO, fontSize: 32, fontWeight: '900', marginVertical: 4 }}>S/ {saldoTotal.toFixed(2)}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Se incluyen pedidos pendientes: S/ {saldoPendiente.toFixed(2)}</Text>
+                      </View>
+
+                      <Text style={[styles.titulo, { marginTop: 6 }]}>Transacciones recientes</Text>
+                      <View style={styles.tarjetaPedido}>
+                        {todosSuc.length === 0 ? (
+                          <Text style={{ color: '#9CA3AF', fontSize: 12 }}>Sin movimientos registrados en esta sede.</Text>
+                        ) : (
+                          todosSuc.slice(0, 4).map((p, idx) => (
+                            <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: '#1F2937' }}>
+                              <View>
+                                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{p.metodo_pago || 'Pedido'} · {p.numero_pedido}</Text>
+                                <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{p.creado_en ? new Date(p.creado_en).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</Text>
+                              </View>
+                              <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900' }}>S/ {Number(p.total || 0).toFixed(2)}</Text>
+                            </View>
+                          ))
+                        )}
+                      </View>
+
+                      <TouchableOpacity style={[styles.tarjetaPedido, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]} onPress={() => { setFiltroTransSuc('todos'); setVistaCarteraSuc('transacciones'); }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>🧾 Transacciones ({todosSuc.length})</Text>
+                        <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>›</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity style={[styles.tarjetaPedido, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]} onPress={() => { setFiltroTransSuc('pendientes'); setVistaCarteraSuc('transacciones'); }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>⏳ Transacciones pendientes ({pendientesSuc.length})</Text>
+                        <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>›</Text>
+                      </TouchableOpacity>
+
+                      {Number(sucursalDetalle.id) !== 1 && (
+                        <TouchableOpacity
+                          style={[styles.boton, { backgroundColor: '#991B1B', marginTop: 6 }]}
+                          onPress={() => confirmarEliminar('Eliminar sucursal', `¿Eliminar "${sucursalDetalle.nombre}"?`, async () => { await eliminarSucursalAdmin(sucursalDetalle.id); setSucursalDetalle(null); await cargarTablas(); })}
+                        >
+                          <Text style={styles.textoBoton}>Eliminar sucursal</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  ) : (
+                    <View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <Text style={[styles.titulo, { marginBottom: 0 }]}>TRANSACCIONES</Text>
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                          {[{ id: 'todos', lbl: 'Todos' }, { id: 'completados', lbl: 'Completados' }, { id: 'pendientes', lbl: 'Pendientes' }].map(f => (
+                            <TouchableOpacity key={f.id} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: filtroTransSuc === f.id ? DORADO : '#1F2937' }} onPress={() => setFiltroTransSuc(f.id)}>
+                              <Text style={{ color: filtroTransSuc === f.id ? '#000000' : '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{f.lbl}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </View>
+
+                      {Object.keys(gruposDia).length === 0 ? (
+                        <View style={styles.tarjetaPedido}><Text style={{ color: '#9CA3AF', fontSize: 12 }}>Sin transacciones en este filtro.</Text></View>
+                      ) : (
+                        Object.entries(gruposDia).map(([fecha, listaDia]) => {
+                          const totalDia = listaDia.reduce((acc, p) => acc + Number(p.total || 0), 0);
+                          return (
+                            <View key={fecha} style={styles.tarjetaPedido}>
+                              <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginBottom: 6, textTransform: 'capitalize' }}>{fecha}</Text>
+                              <View style={{ backgroundColor: '#1F2937', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                                <Text style={{ color: '#D1D5DB', fontSize: 12, fontWeight: '700' }}>Total del día</Text>
+                                <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>S/ {totalDia.toFixed(2)}</Text>
+                              </View>
+                              {listaDia.map((p, idx) => (
+                                <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: '#1F2937' }}>
+                                  <View>
+                                    <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{p.metodo_pago || 'Pedido'} · {p.estado}</Text>
+                                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{p.creado_en ? new Date(p.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : ''} · {p.numero_pedido}</Text>
+                                  </View>
+                                  <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900' }}>S/ {Number(p.total || 0).toFixed(2)}</Text>
+                                </View>
+                              ))}
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
+          </View>
+        )}
+            ))}
+          </View>
+        )}
+                  {sec === 'clientes' && (
+        <View>
+          <TextInput style={styles.campo} placeholder="Buscar cliente por nombre o teléfono..." placeholderTextColor="#6B7280" value={busqCli} onChangeText={setBusqCli} />
+          {clientes.filter(c => (c.nombre_completo || '').toLowerCase().includes(busqCli.toLowerCase()) || (c.telefono || '').includes(busqCli)).map(c => {
+            const pedsRider = pedidos.filter(p => p.rider_id === c.id && p.estado === 'Completado');
+            const efectivoCaja = pedsRider.filter(p => p.metodo_pago === 'Efectivo' && p.estado_rider !== 'Liquidado en caja').reduce((a, p) => a + Number(p.total || 0), 0);
+            return (
+              <View key={c.id} style={styles.tarjetaPedido}>
+                <Text style={styles.nombreProducto}>{c.nombre_completo} ({c.rol})</Text>
+                <Text style={styles.descripcionPedido}>Tel: {c.telefono} • Puntos actuales: ★ {c.puntos || 0}</Text>
+                {c.rol === 'repartidor' && (
+                  <View style={{ backgroundColor: '#0B0C10', borderRadius: 10, padding: 10, marginTop: 8, borderWidth: 1, borderColor: BORDE }}>
+                    <Text style={{ color: '#9CA3AF', fontSize: 12 }}>Efectivo recaudado en caja: <Text style={{ color: efectivoCaja > 0 ? '#EF4444' : '#22C55E', fontWeight: '900' }}>S/ {efectivoCaja.toFixed(2)}</Text></Text>
+                    {efectivoCaja > 0 && (
+                      <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={async () => { await liquidarCajaRiderAdmin(c.id); await recargar(); mostrarAviso('Caja liquidada', `Se puso en S/ 0.00 la caja de ${c.nombre_completo}.`); }}>
+                        <Text style={styles.textoBoton}>LIQUIDAR CAJA (PONER EN S/ 0.00)</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                  {[50, 100, 500].map(pts => (
+                    <TouchableOpacity key={pts} style={{ flex: 1, backgroundColor: '#1E1A10', borderWidth: 1, borderColor: DORADO, borderRadius: 8, paddingVertical: 8, alignItems: 'center' }} onPress={async () => { const nuevo = await recargarPuntosClienteAdmin(c.id, pts); await cargarTablas(); mostrarAviso('Puntos recargados', `Se sumaron +${pts} pts a ${c.nombre_completo}. Nuevo saldo: ${nuevo} pts.`); }}>
+                      <Text style={{ color: DORADO, fontWeight: '900', fontSize: 11 }}>+{pts} pts</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TextInput style={[styles.campo, { flex: 1, marginBottom: 0 }]} placeholder="Nueva contraseña" placeholderTextColor="#6B7280" value={clavesNuevas[c.id] || ''} onChangeText={v => setClavesNuevas({ ...clavesNuevas, [c.id]: v })} />
+                  <TouchableOpacity style={[styles.boton, { marginTop: 0, paddingHorizontal: 14 }]} onPress={async () => { if (!clavesNuevas[c.id]) return; await cambiarClaveUsuarioAdmin(c.id, clavesNuevas[c.id]); setClavesNuevas({ ...clavesNuevas, [c.id]: '' }); await cargarTablas(); mostrarAviso('Clave actualizada', 'Contraseña cambiada.'); }}>
+                    <Text style={styles.textoBoton}>Cambiar</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity style={{ flex: 1, backgroundColor: '#374151', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }} onPress={() => confirmarEliminar('Limpiar historial', `¿Borrar pedidos e historial de "${c.nombre_completo}"?`, async () => { await eliminarHistorialClienteAdmin(c.id); await recargar(); })}>
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Borrar historial</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={{ flex: 1, backgroundColor: '#991B1B', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }} onPress={() => confirmarEliminar('Eliminar cuenta', `¿Eliminar definitivamente a "${c.nombre_completo}"?`, async () => { await eliminarUsuarioAdmin(c.id); await recargar(); })}>
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Eliminar usuario</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {sec === 'pagos' && (
+        <View style={styles.tarjetaPedido}>
+          <Text style={styles.nombreProducto}>MÉTODOS DE PAGO DIGITAL</Text>
+          <TextInput style={styles.campo} placeholder="Titular de cuenta" placeholderTextColor="#6B7280" value={cfg.titularLimpio} onChangeText={v => setCfg({ ...cfg, titularLimpio: v })} />
+          <TouchableOpacity style={[styles.boton, { backgroundColor: '#7C3AED', marginBottom: 8 }]} onPress={() => manejarSubida(url => setCfg({ ...cfg, qr_yape: url }))} disabled={subiendoImg}>
+            <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR QR YAPE DESDE GALERÍA'}</Text>
+          </TouchableOpacity>
+          <TextInput style={styles.campo} placeholder="URL QR Yape" placeholderTextColor="#6B7280" value={cfg.qr_yape} onChangeText={v => setCfg({ ...cfg, qr_yape: v })} />
+          <TouchableOpacity style={[styles.boton, { backgroundColor: '#0284C7', marginBottom: 8 }]} onPress={() => manejarSubida(url => setCfg({ ...cfg, qr_plin: url }))} disabled={subiendoImg}>
+            <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR QR PLIN DESDE GALERÍA'}</Text>
+          </TouchableOpacity>
+          <TextInput style={styles.campo} placeholder="URL QR Plin" placeholderTextColor="#6B7280" value={cfg.qr_plin} onChangeText={v => setCfg({ ...cfg, qr_plin: v })} />
+          <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Métodos de pago actualizados.'); }}>
+            <Text style={styles.textoBoton}>GUARDAR MÉTODOS DE PAGO</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+                          {sec === 'config' && (
+        <View style={styles.tarjetaPedido}>
+          <Text style={styles.nombreProducto}>CONFIGURACIÓN DEL LOCAL Y DELIVERY</Text>
+          <TouchableOpacity
+            style={[styles.boton, { backgroundColor: cfg.local_cerrado ? '#991B1B' : '#16A34A', marginBottom: 12 }]}
+            onPress={async () => {
+              const nuevoEstadoCerrado = !cfg.local_cerrado;
+              const cfgActualizada = { ...cfg, local_cerrado: nuevoEstadoCerrado };
+              setCfg(cfgActualizada);
+              await guardarConfigPagos(cfgActualizada);
+              await recargar();
+              mostrarAviso(nuevoEstadoCerrado ? 'Local cerrado' : 'Local abierto', nuevoEstadoCerrado ? 'Los clientes verán aviso de local cerrado.' : 'El local está abierto y recibiendo pedidos.');
+            }}
+          >
+            <Text style={styles.textoBoton}>{cfg.local_cerrado ? '🔴 LOCAL CERRADO (TOCA PARA ABRIR)' : '🟢 LOCAL ABIERTO (TOCA PARA CERRAR)'}</Text>
+          </TouchableOpacity>
+          <Text style={[styles.subtitulo, { marginBottom: 4 }]}>HORARIO DEL LOCAL (PERÚ 12H AM/PM):</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>APERTURA</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 12:00 PM" placeholderTextColor="#6B7280" value={cfg.hora_apertura} onChangeText={v => setCfg({ ...cfg, hora_apertura: v })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>CIERRE</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 11:00 PM" placeholderTextColor="#6B7280" value={cfg.hora_cierre} onChangeText={v => setCfg({ ...cfg, hora_cierre: v })} />
+            </View>
+          </View>
+          <Text style={[styles.subtitulo, { marginBottom: 4 }]}>TURNO DÍA (REPARTIDORES):</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>APERTURA DÍA</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 06:00 AM" placeholderTextColor="#6B7280" value={cfg.turno_dia_apertura} onChangeText={v => setCfg({ ...cfg, turno_dia_apertura: v })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>CIERRE DÍA</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 12:00 PM" placeholderTextColor="#6B7280" value={cfg.turno_dia_cierre} onChangeText={v => setCfg({ ...cfg, turno_dia_cierre: v })} />
+            </View>
+          </View>
+          <Text style={[styles.subtitulo, { marginBottom: 4 }]}>TURNO NOCHE (REPARTIDORES):</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>APERTURA NOCHE</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 07:00 PM" placeholderTextColor="#6B7280" value={cfg.turno_noche_apertura} onChangeText={v => setCfg({ ...cfg, turno_noche_apertura: v })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>CIERRE NOCHE</Text>
+              <TextInput style={styles.campo} placeholder="Ej: 12:00 AM" placeholderTextColor="#6B7280" value={cfg.turno_noche_cierre} onChangeText={v => setCfg({ ...cfg, turno_noche_cierre: v })} />
+                            
+
+            </View>
+          </View>
+          <Text style={[styles.subtitulo, { marginBottom: 4 }]}>UBICACIÓN Y TARIFA DELIVERY:</Text>
+                                      <TouchableOpacity
+            style={[styles.boton, { backgroundColor: '#0F766E', marginBottom: 8 }]}
+            onPress={capturarUbicacionLocalGPS}
+          >
+            <Text style={styles.textoBoton}>📍 USAR UBICACIÓN ACTUAL DEL LOCAL (GPS)</Text>
+          </TouchableOpacity>
+          <TextInput style={styles.campo} placeholder="Latitud local" placeholderTextColor="#6B7280" value={cfg.local_lat} onChangeText={v => setCfg({ ...cfg, local_lat: v })} />
+          <TextInput style={styles.campo} placeholder="Longitud local" placeholderTextColor="#6B7280" value={cfg.local_lng} onChangeText={v => setCfg({ ...cfg, local_lng: v })} />
+          <TextInput style={styles.campo} placeholder="Tarifa base delivery S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={cfg.tarifa_base} onChangeText={v => setCfg({ ...cfg, tarifa_base: v })} />
+          <TextInput style={styles.campo} placeholder="Tarifa por km S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={cfg.tarifa_km} onChangeText={v => setCfg({ ...cfg, tarifa_km: v })} />
+          <Text style={[styles.subtitulo, { marginBottom: 4 }]}>PUNTOS POR ENTREGA PARA EL REPARTIDOR:</Text>
+          <TextInput style={styles.campo} placeholder="Puntos por entrega (ej: 10)" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(cfg.puntos_rider ?? '10')} onChangeText={v => setCfg({ ...cfg, puntos_rider: v })} />
+          
+                       <Text style={[styles.subtitulo, { marginTop: 10, marginBottom: 4 }]}>ACTUALIZACIÓN DE APP (.APK)</Text>
+         <TextInput
+           style={styles.campo}
+           placeholder="Versión actual (ej: 1.0.0 o 1.0.1)"
+           placeholderTextColor="#6B7280"
+           value={cfg.version_app || '1.0.0'}
+           onChangeText={v => setCfg({ ...cfg, version_app: v })}
+         />
+         <TextInput
+           style={styles.campo}
+           placeholder="Enlace descarga nueva versión (.apk)"
+           placeholderTextColor="#6B7280"
+           value={cfg.url_actualizacion || ''}
+           onChangeText={v => setCfg({ ...cfg, url_actualizacion: v })}
+         />
+             <TouchableOpacity style={styles.boton} onPress={async () => { await guardarConfigPagos(cfg); await recargar(); mostrarAviso('Guardado', 'Configuración guardada.'); }}>
+            <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN</Text>
+          </TouchableOpacity>
+                          <TouchableOpacity
+              style={[styles.boton, { backgroundColor: '#374151', marginTop: 10, borderWidth: 1, borderColor: '#6B7280' }]}
+              onPress={() => confirmarEliminar(
+                'Limpiar capturas viejas',
+                '¿Eliminar de la base de datos y almacenamiento todas las capturas de pago con más de 30 días de antigüedad? Los pedidos y ventas se conservarán intactos.',
+                async () => {
+                  const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                  const stUrl = 'https://pripxtsriyxhafevokjg.supabase.co/storage/v1';
+                  const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                  const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+                  const limiteIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+                  const resViejos = await fetch(`${sbUrl}/pedidos?created_at=lt.${limiteIso}&comprobante_url=not.is.null&select=id,comprobante_url`, { headers: hdrs });
+                  const viejos = resViejos.ok ? await resViejos.json() : [];
+                  if (viejos.length === 0) {
+                    return mostrarAviso('Todo limpio', 'No hay capturas de pago con más de 30 días de antigüedad.');
+                  }
+                  const rutas = viejos
+                    .map(x => {
+                      const u = String(x.comprobante_url || '');
+                      const idx = u.indexOf('/public/');
+                      return idx !== -1 ? u.slice(idx + 8) : '';
+                    })
+                    .filter(Boolean);
+                  for (const ruta of rutas) {
+                    const sep = ruta.indexOf('/');
+                    if (sep > 0) {
+                      const bucket = ruta.slice(0, sep);
+                      const file = ruta.slice(sep + 1);
+                      await fetch(`${stUrl}/object/${bucket}/${file}`, { method: 'DELETE', headers: hdrs });
+                    }
+                  }
+                  await fetch(`${sbUrl}/pedidos?created_at=lt.${limiteIso}&comprobante_url=not.is.null`, {
+                    method: 'PATCH',
+                    headers: hdrs,
+                    body: JSON.stringify({ comprobante_url: null })
+                  });
+                  await recargar();
+                  mostrarAviso('✅ Espacio liberado', `Se eliminaron ${viejos.length} capturas antiguas (+30 días) manteniendo todos tus registros de ventas.`);
+                }
+              )}
+            >
+              <Text style={styles.textoBoton}>🧹 LIMPIAR CAPTURAS VIEJAS (+30 DÍAS)</Text>
+            </TouchableOpacity>
+                
+        </View>
+      )}
+
+      {sec === 'historial' && (() => {
+        const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
+        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 5 * 3600 * 1000;
+        const msDia = 24 * 3600 * 1000;
+        const inicioAyerUtc = inicioHoyUtc - msDia;
+        const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
+        const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
+        const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
+        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
+        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
+
+        const validos = historial.filter(p => p.estado === 'Completado');
+        const tsP = (p) => new Date(p.creado_en).getTime();
+        const vHoy = validos.filter(p => tsP(p) >= inicioHoyUtc);
+        const vAyer = validos.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc);
+        const vEstaSem = validos.filter(p => tsP(p) >= inicioSemanaUtc);
+        const vSemPas = validos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc);
+        const vEsteMes = validos.filter(p => tsP(p) >= inicioMesUtc);
+        const vMesPas = validos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc);
+
+        const sumaV = (arr) => arr.reduce((a, p) => a + Number(p.total || 0), 0);
+        const mapaV = {
+          hoy: { titulo: 'Hoy', total: sumaV(vHoy), lista: vHoy },
+          ayer: { titulo: 'Ayer', total: sumaV(vAyer), lista: vAyer },
+          esta_semana: { titulo: 'Esta semana', total: sumaV(vEstaSem), lista: vEstaSem },
+          semana_pasada: { titulo: 'Semana pasada', total: sumaV(vSemPas), lista: vSemPas },
+          este_mes: { titulo: 'Este mes', total: sumaV(vEsteMes), lista: vEsteMes },
+          mes_pasado: { titulo: 'Mes pasado', total: sumaV(vMesPas), lista: vMesPas }
+        };
+        const infoV = mapaV[periodoVenta] || mapaV.hoy;
+
+        return (
+          <View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {[
+                { id: 'hoy', titulo: 'Hoy (se renueva c/día)', monto: sumaV(vHoy), cant: vHoy.length },
+                { id: 'ayer', titulo: 'Ayer', monto: sumaV(vAyer), cant: vAyer.length },
+                { id: 'esta_semana', titulo: 'Esta semana', monto: sumaV(vEstaSem), cant: vEstaSem.length },
+                { id: 'semana_pasada', titulo: 'Semana pasada', monto: sumaV(vSemPas), cant: vSemPas.length },
+                { id: 'este_mes', titulo: 'Este mes', monto: sumaV(vEsteMes), cant: vEsteMes.length },
+                { id: 'mes_pasado', titulo: 'Mes pasado', monto: sumaV(vMesPas), cant: vMesPas.length }
+              ].map(item => (
+                <TouchableOpacity key={item.id} onPress={() => setPeriodoVenta(item.id)} style={{ width: '48%', backgroundColor: periodoVenta === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoVenta === item.id ? DORADO : BORDE, borderRadius: 12, padding: 10 }}>
+                  <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                  <Text style={{ color: '#22C55E', fontSize: 18, fontWeight: '900', marginTop: 2 }}>S/ {item.monto.toFixed(2)}</Text>
+                  <Text style={{ color: DORADO, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{item.cant} pedidos</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.titulo}>VENTAS: {infoV.titulo.toUpperCase()} (S/ {infoV.total.toFixed(2)})</Text>
+            {infoV.lista.length === 0 ? (
+              <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin ventas completadas en este periodo.</Text></View>
+            ) : (
+              infoV.lista.map(p => (
+                <View key={p.id} style={styles.tarjetaPedido}>
+                  <View style={styles.filaEntre}>
+                    <Text style={styles.numeroPedido}>{p.numero_pedido}</Text>
+                    <Text style={{ color: '#22C55E', fontWeight: '900' }}>S/ {Number(p.total).toFixed(2)}</Text>
+                  </View>
+                  <Text style={styles.descripcionPedido}>{p.perfiles?.nombre_completo || 'Cliente'} • {p.metodo_pago} • {new Date(p.creado_en).toLocaleString()}</Text>
+                </View>
+              ))
+            )}
+          </View>
+        );
+      })()}
+    </ScrollView>
+  );
+                            }
+                            
