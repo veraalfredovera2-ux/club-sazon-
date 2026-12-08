@@ -357,3 +357,144 @@ const [modalInfo, setModalInfo] = useState(null);
         const pActivos = ordenarCola(pendientes);
         const pHoy = ordenarCola(pedidos.filter(p => tsP(p) >= inicioHoyUtc));
         
+const pEstaSem = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaUtc));
+        const pSemPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
+        const pEsteMes = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesUtc));
+        const pMesPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
+        const pCancelados = pedidos.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
+
+        const mapaP = {
+          activos: { titulo: 'En curso', lista: pActivos },
+          hoy: { titulo: 'Hoy', lista: pHoy },
+          ayer: { titulo: 'Ayer', lista: pAyer },
+          esta_semana: { titulo: 'Esta semana', lista: pEstaSem },
+          semana_pasada: { titulo: 'Semana pasada', lista: pSemPas },
+          este_mes: { titulo: 'Este mes', lista: pEsteMes },
+          mes_pasado: { titulo: 'Mes pasado', lista: pMesPas },
+          cancelados: { titulo: 'Cancelados', lista: pCancelados }
+        };
+        const infoP = mapaP[periodoPedido] || mapaP.activos;
+
+        const siguientePaso = (st) => {
+          if (st === 'Pendiente') return { next: 'Aceptado', texto: '✅ ACEPTAR PEDIDO', color: '#16A34A' };
+          if (st === 'Aceptado') return { next: 'En preparación', texto: '🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
+          if (st === 'Preparando' || st === 'En preparación') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
+          if (st === 'Listo') return { next: 'Completado', texto: '🏁 COMPLETAR / ENTREGAR PEDIDO', color: '#16A34A' };
+          return null;
+        };
+                            return (
+          <View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {[
+                { id: 'activos', titulo: 'En curso (activos)', cant: pActivos.length },
+                { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
+                { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
+                { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
+                { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
+                { id: 'este_mes', titulo: 'Este mes', cant: pEsteMes.length },
+                { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length },
+                { id: 'cancelados', titulo: 'Cancelados / Devueltos', cant: pCancelados.length }
+              ].map(item => (
+                <TouchableOpacity key={item.id} onPress={() => setPeriodoPedido(item.id)} style={{ width: '48%', backgroundColor: periodoPedido === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoPedido === item.id ? (item.id === 'cancelados' ? ROJO : DORADO) : BORDE, borderRadius: 12, padding: 10 }}>
+                  <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                  <Text style={{ color: item.id === 'cancelados' ? '#FCA5A5' : DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} pedidos</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.titulo}>PEDIDOS: {infoP.titulo.toUpperCase()} ({infoP.lista.length})</Text>
+            {infoP.lista.length === 0 ? (
+              <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin pedidos en este periodo.</Text></View>
+            ) : (
+              infoP.lista.map(p => {
+                const paso = siguientePaso(p.estado);
+                const telCli = String(p.perfiles?.telefono || '').replace(/\D/g, '');
+                return (
+                  <View key={p.id} style={[styles.tarjetaPedido, { borderColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Cancelado' ? '#7F1D1D' : BORDE, borderWidth: 1.5 }]}>
+                    <View style={styles.filaEntre}>
+                      <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900', fontSize: 16 }]}>{p.numero_pedido} • {p.perfiles?.nombre_completo || 'Cliente'}</Text>
+                      <View style={{ backgroundColor: p.estado === 'Pendiente' ? ROJO : p.estado === 'Completado' ? '#16A34A' : p.estado === 'Cancelado' ? '#991B1B' : '#1E293B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11 }}>{p.estado}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.descripcionPedido}>Tel: {p.perfiles?.telefono || ''} • {p.tipo_entrega} • Pago: {p.metodo_pago}</Text>
+                    {!!p.direccion && <Text style={styles.descripcionPedido}>Dir: {String(p.direccion).split('|').at(0)}</Text>}
+                    {!!p.estado_rider && <Text style={[styles.descripcionPedido, { color: DORADO, fontWeight: '800' }]}>Motorizado: {p.estado_rider}</Text>}
+                    {Array.isArray(p.pedido_detalles) && p.pedido_detalles.length > 0 && (
+                      <View style={{ backgroundColor: '#0B0C10', borderRadius: 10, padding: 8, marginTop: 6 }}>
+                        {p.pedido_detalles.map((d, idx) => (
+                          <Text key={idx} style={{ color: '#E5E7EB', fontSize: 12 }}>• {d.cantidad}x {d.nombre_item || d.productos?.nombre || d.nombre || d.titulo || 'Producto'} (S/ {Number(d.subtotal || 0).toFixed(2)})</Text>
+                        ))}
+                      </View>
+                    )}
+                    <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', marginTop: 8 }}>Total: S/ {Number(p.total).toFixed(2)}</Text>
+                                    {(() => {
+                  const urlPago = p.comprobante_url || p.captura_url || p.voucher_url || p.imagen_pago;
+                  if (!urlPago) return null;
+                  return (
+                    <View style={{ marginTop: 8, marginBottom: 4, backgroundColor: '#0B1220', borderWidth: 1, borderColor: '#3B82F6', borderRadius: 10, padding: 8 }}>
+                      <Text style={{ color: '#93C5FD', fontWeight: '800', fontSize: 11, marginBottom: 6 }}>🧾 COMPROBANTE DE PAGO EN LÍNEA:</Text>
+                      <Image source={{ uri: urlPago }} style={{ width: '100%', height: 180, borderRadius: 8, backgroundColor: '#111827' }} resizeMode="contain" />
+                      <TouchableOpacity
+                        style={{ marginTop: 6, backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
+                        onPress={() => Linking.openURL(urlPago)}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 ABRIR CAPTURA EN PANTALLA COMPLETA</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
+                    {!!telCli && (
+                      <TouchableOpacity style={[styles.boton, { backgroundColor: '#0F766E', marginTop: 8 }]} onPress={() => { if (typeof window !== 'undefined') window.open(`https://wa.me{telCli}`, '_blank'); }}>
+                        <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
+                      </TouchableOpacity>
+                    )}
+                                  {paso && (
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: paso.color, marginTop: 8 }]}
+                        onPress={async () => {
+                          try {
+                            const sbUrl = 'https://pripxtsriyxhafevokjg.supabase.co/rest/v1';
+                            const sbKey = 'sb_publishable_ShY2V3Oh7gB4ZHSBzI5o_Q_GSMxzmds';
+                            const hdrs = { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}`, Prefer: 'return=minimal' };
+                            const bodyPatch = { estado: paso.next };
+                            if (paso.next === 'Completado') bodyPatch.estado_rider = 'Entregado';
+                            const r = await fetch(`${sbUrl}/pedidos?id=eq.${p.id}`, {
+                              method: 'PATCH',
+                              headers: hdrs,
+                              body: JSON.stringify(bodyPatch)
+                            });
+                            if (!r.ok) throw new Error('Error al actualizar pedido');
+                                                        const ptsDetalles = Array.isArray(p.pedido_detalles)
+                              ? p.pedido_detalles.reduce((acc, d) => {
+                                  const prod = catalogo.find(x => x.id === d.producto_id || (x.nombre || '').toLowerCase() === (d.nombre_item || d.nombre || '').toLowerCase());
+                                  const ptsUnit = Number(d.puntos_otorga ?? prod?.puntos_otorga ?? 0);
+                                  return acc + ptsUnit * Number(d.cantidad || 1);
+                                }, 0)
+                              : 0;
+                            const ptsAcreditar = Number(p.puntos_ganados || 0) > 0 ? Number(p.puntos_ganados) : ptsDetalles;
+                            if (paso.next === 'Completado' && p.cliente_id && ptsAcreditar > 0) {
+                              const cli = clientes.find(x => x.id === p.cliente_id);
+                              if (cli) {
+                                await fetch(`${sbUrl}/perfiles?id=eq.${p.cliente_id}`, {
+                                  method: 'PATCH',
+                                  headers: hdrs,
+                                  body: JSON.stringify({ puntos: Number(cli.puntos || 0) + ptsAcreditar })
+                                });
+                              }
+                            }
+                            
+                            await recargar();
+                            await cargarTablas();
+                            mostrarAviso('✅ Estado actualizado', `Pedido ${p.numero_pedido} → ${paso.next}`);
+                          } catch (e) {
+                            mostrarAviso('Error', e.message);
+                          }
+                        }}
+                      >
+                        <Text style={styles.textoBoton}>{paso.texto}</Text>
+                      </TouchableOpacity>
+                    )}
+                    {p.estado !== 'Cancelado' && (
+                      <TouchableOpacity
+                        style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
