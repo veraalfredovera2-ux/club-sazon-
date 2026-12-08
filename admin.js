@@ -51,7 +51,11 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
   const [pagoCalculadoRider, setPagoCalculadoRider] = useState({});
   const [sucursalesAdmin, setSucursalesAdmin] = useState([]);
 const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
+  const [mostrarFormSucursal, setMostrarFormSucursal] = useState(false);
+const [sucursalCartera, setSucursalCartera] = useState(null);
+const [vistaCartera, setVistaCartera] = useState('resumen');
   const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
+  const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
   const [nuevaCatTexto, setNuevaCatTexto] = useState('');
   const [cfg, setCfg] = useState({
     titularLimpio: 'Club Sazón', qr_yape: '', qr_plin: '',
@@ -1005,77 +1009,182 @@ const [modalInfo, setModalInfo] = useState(null);
             );
           })}
                     
-        </View>
-      )}
-                              {sec === 'sucursales' && (
+                {sec === 'sucursales' && (
           <View>
-            <Text style={styles.titulo}>SUCURSALES ({sucursalesAdmin.length})</Text>
-            <View style={styles.tarjetaPedido}>
-              <Text style={[styles.nombreProducto, { marginBottom: 8 }]}>➕ CREAR NUEVA SUCURSAL</Text>
-              <TextInput
-                style={styles.campo}
-                placeholder="Nombre de la sucursal (ej: Sede Norte)"
-                placeholderTextColor="#6B7280"
-                value={nuevaSucursal.nombre}
-                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, nombre: v })}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="Dirección del local"
-                placeholderTextColor="#6B7280"
-                value={nuevaSucursal.direccion}
-                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, direccion: v })}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="WhatsApp del local (ej: 51999888777)"
-                placeholderTextColor="#6B7280"
-                value={nuevaSucursal.telefono_whatsapp}
-                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, telefono_whatsapp: v })}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="Número Yape de esta sede"
-                placeholderTextColor="#6B7280"
-                value={nuevaSucursal.yape}
-                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, yape: v })}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="Número Plin de esta sede"
-                placeholderTextColor="#6B7280"
-                value={nuevaSucursal.plin}
-                onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, plin: v })}
-              />
-              <TouchableOpacity
-                style={[styles.boton, { backgroundColor: '#16A34A' }]}
-                onPress={async () => {
-                  if (!nuevaSucursal.nombre.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre de la sucursal.');
-                  await crearSucursalAdmin(nuevaSucursal);
-                  setNuevaSucursal({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
-                  await cargarTablas();
-                  mostrarAviso('Sucursal creada', 'La nueva sede ya aparece disponible para tus clientes.');
-                }}
-              >
-                <Text style={styles.textoBoton}>🏪 GUARDAR SUCURSAL</Text>
-              </TouchableOpacity>
-            </View>
-
-            {sucursalesAdmin.map(s => (
-              <View key={s.id} style={styles.tarjetaPedido}>
-                <Text style={styles.nombreProducto}>🏪 {s.nombre} (ID #{s.id})</Text>
-                {!!s.direccion && <Text style={styles.descripcionPedido}>📍 {s.direccion}</Text>}
-                {!!s.telefono_whatsapp && <Text style={styles.descripcionPedido}>📱 WhatsApp: {s.telefono_whatsapp}</Text>}
-                {(!!s.yape || !!s.plin) && <Text style={styles.descripcionPedido}>💳 Yape: {s.yape || '-'} · Plin: {s.plin || '-'}</Text>}
-                {Number(s.id) !== 1 && (
+            {!sucursalDetalle ? (
+              <View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <Text style={[styles.titulo, { marginBottom: 0 }]}>SUCURSALES ({sucursalesAdmin.length})</Text>
                   <TouchableOpacity
-                    style={[styles.boton, { backgroundColor: '#991B1B', marginTop: 8 }]}
-                    onPress={() => confirmarEliminar('Eliminar sucursal', `¿Eliminar "${s.nombre}"?`, () => eliminarSucursalAdmin(s.id))}
+                    style={{ backgroundColor: '#16A34A', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
+                    onPress={() => setMostrarFormSucursal(!mostrarFormSucursal)}
                   >
-                    <Text style={styles.textoBoton}>Eliminar sucursal</Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                      {mostrarFormSucursal ? '✕ Cerrar' : '+ Nueva sucursal'}
+                    </Text>
                   </TouchableOpacity>
+                </View>
+
+                {mostrarFormSucursal && (
+                  <View style={styles.tarjetaPedido}>
+                    <Text style={[styles.nombreProducto, { marginBottom: 8 }]}>➕ CREAR NUEVA SUCURSAL</Text>
+                    <TextInput style={styles.campo} placeholder="Nombre (ej: Sede Lurín)" placeholderTextColor="#6B7280" value={nuevaSucursal.nombre} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, nombre: v })} />
+                    <TextInput style={styles.campo} placeholder="Dirección del local" placeholderTextColor="#6B7280" value={nuevaSucursal.direccion} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, direccion: v })} />
+                    <TextInput style={styles.campo} placeholder="WhatsApp del local" placeholderTextColor="#6B7280" value={nuevaSucursal.telefono_whatsapp} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, telefono_whatsapp: v })} />
+                    <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={nuevaSucursal.yape} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, yape: v })} />
+                    <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={nuevaSucursal.plin} onChangeText={v => setNuevaSucursal({ ...nuevaSucursal, plin: v })} />
+                    <TouchableOpacity
+                      style={[styles.boton, { backgroundColor: '#16A34A' }]}
+                      onPress={async () => {
+                        if (!nuevaSucursal.nombre.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre de la sucursal.');
+                        await crearSucursalAdmin(nuevaSucursal);
+                        setNuevaSucursal({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
+                        setMostrarFormSucursal(false);
+                        await cargarTablas();
+                        mostrarAviso('Sucursal creada', 'La nueva sede ya está lista.');
+                      }}
+                    >
+                      <Text style={styles.textoBoton}>🏪 GUARDAR SUCURSAL</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
+
+                {sucursalesAdmin.map(s => {
+                  const pedsSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(s.id) && p.estado !== 'Cancelado');
+                  const totalSuc = pedsSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      style={[styles.tarjetaPedido, { borderColor: DORADO }]}
+                      onPress={() => { setSucursalDetalle(s); setVistaCarteraSuc('resumen'); setFiltroTransSuc('todos'); }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.nombreProducto}>🏪 {s.nombre}</Text>
+                          {!!s.direccion && <Text style={styles.descripcionPedido}>📍 {s.direccion}</Text>}
+                          <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 4 }}>{pedsSuc.length} pedidos · Toca para abrir Cartera</Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900' }}>S/ {totalSuc.toFixed(2)}</Text>
+                          <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '900', marginTop: 2 }}>Cartera →</Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
+            ) : (() => {
+                                      const todosSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(sucursalDetalle.id) && p.estado !== 'Cancelado');
+              const pendientesSuc = todosSuc.filter(p => p.estado !== 'Completado');
+              const saldoTotal = todosSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+              const saldoPendiente = pendientesSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+              const listaFiltrada = filtroTransSuc === 'pendientes' ? pendientesSuc : filtroTransSuc === 'completados' ? todosSuc.filter(p => p.estado === 'Completado') : todosSuc;
+              const gruposDia = listaFiltrada.reduce((acc, p) => {
+                const f = p.creado_en ? new Date(p.creado_en).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'long' }) : 'Sin fecha';
+                if (!acc[f]) acc[f] = [];
+                acc[f].push(p);
+                return acc;
+              }, {});
+              return (
+                <View>
+                  <TouchableOpacity
+                    style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}
+                    onPress={() => vistaCarteraSuc === 'transacciones' ? setVistaCarteraSuc('resumen') : setSucursalDetalle(null)}
+                  >
+                    <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900' }}>
+                      ← {vistaCarteraSuc === 'transacciones' ? `Volver a Cartera (${sucursalDetalle.nombre})` : 'Todas las sucursales'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {vistaCarteraSuc === 'resumen' ? (
+                    <View>
+                      <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 12, fontWeight: '800' }}>Saldo actual · {sucursalDetalle.nombre}</Text>
+                        <Text style={{ color: DORADO, fontSize: 32, fontWeight: '900', marginVertical: 4 }}>S/ {saldoTotal.toFixed(2)}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Se incluyen pedidos pendientes: S/ {saldoPendiente.toFixed(2)}</Text>
+                      </View>
+
+                      <Text style={[styles.titulo, { marginTop: 6 }]}>Transacciones recientes</Text>
+                      <View style={styles.tarjetaPedido}>
+                        {todosSuc.length === 0 ? (
+                          <Text style={{ color: '#9CA3AF', fontSize: 12 }}>Sin movimientos registrados en esta sede.</Text>
+                        ) : (
+                          todosSuc.slice(0, 4).map((p, idx) => (
+                            <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: '#1F2937' }}>
+                              <View>
+                                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{p.metodo_pago || 'Pedido'} · {p.numero_pedido}</Text>
+                                <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{p.creado_en ? new Date(p.creado_en).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</Text>
+                              </View>
+                              <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900' }}>S/ {Number(p.total || 0).toFixed(2)}</Text>
+                            </View>
+                          ))
+                        )}
+                      </View>
+
+                      <TouchableOpacity style={[styles.tarjetaPedido, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]} onPress={() => { setFiltroTransSuc('todos'); setVistaCarteraSuc('transacciones'); }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>🧾 Transacciones ({todosSuc.length})</Text>
+                        <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>›</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity style={[styles.tarjetaPedido, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]} onPress={() => { setFiltroTransSuc('pendientes'); setVistaCarteraSuc('transacciones'); }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>⏳ Transacciones pendientes ({pendientesSuc.length})</Text>
+                        <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>›</Text>
+                      </TouchableOpacity>
+
+                      {Number(sucursalDetalle.id) !== 1 && (
+                        <TouchableOpacity
+                          style={[styles.boton, { backgroundColor: '#991B1B', marginTop: 6 }]}
+                          onPress={() => confirmarEliminar('Eliminar sucursal', `¿Eliminar "${sucursalDetalle.nombre}"?`, async () => { await eliminarSucursalAdmin(sucursalDetalle.id); setSucursalDetalle(null); await cargarTablas(); })}
+                        >
+                          <Text style={styles.textoBoton}>Eliminar sucursal</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  ) : (
+                    <View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <Text style={[styles.titulo, { marginBottom: 0 }]}>TRANSACCIONES</Text>
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                          {[{ id: 'todos', lbl: 'Todos' }, { id: 'completados', lbl: 'Completados' }, { id: 'pendientes', lbl: 'Pendientes' }].map(f => (
+                            <TouchableOpacity key={f.id} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: filtroTransSuc === f.id ? DORADO : '#1F2937' }} onPress={() => setFiltroTransSuc(f.id)}>
+                              <Text style={{ color: filtroTransSuc === f.id ? '#000000' : '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{f.lbl}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </View>
+
+                      {Object.keys(gruposDia).length === 0 ? (
+                        <View style={styles.tarjetaPedido}><Text style={{ color: '#9CA3AF', fontSize: 12 }}>Sin transacciones en este filtro.</Text></View>
+                      ) : (
+                        Object.entries(gruposDia).map(([fecha, listaDia]) => {
+                          const totalDia = listaDia.reduce((acc, p) => acc + Number(p.total || 0), 0);
+                          return (
+                            <View key={fecha} style={styles.tarjetaPedido}>
+                              <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginBottom: 6, textTransform: 'capitalize' }}>{fecha}</Text>
+                              <View style={{ backgroundColor: '#1F2937', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                                <Text style={{ color: '#D1D5DB', fontSize: 12, fontWeight: '700' }}>Total del día</Text>
+                                <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>S/ {totalDia.toFixed(2)}</Text>
+                              </View>
+                              {listaDia.map((p, idx) => (
+                                <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: '#1F2937' }}>
+                                  <View>
+                                    <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{p.metodo_pago || 'Pedido'} · {p.estado}</Text>
+                                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{p.creado_en ? new Date(p.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : ''} · {p.numero_pedido}</Text>
+                                  </View>
+                                  <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900' }}>S/ {Number(p.total || 0).toFixed(2)}</Text>
+                                </View>
+                              ))}
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
+          </View>
+        )}
             ))}
           </View>
         )}
