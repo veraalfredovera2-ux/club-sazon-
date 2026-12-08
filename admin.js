@@ -1184,7 +1184,7 @@ const [modalInfo, setModalInfo] = useState(null);
                   )}
                 </View>
               );
-            })()}
+            })}
           
                   {sec === 'clientes' && (
         <View>
