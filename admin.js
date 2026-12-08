@@ -1009,7 +1009,20 @@ const [modalInfo, setModalInfo] = useState(null);
             );
           })}
                     
-                {sec === 'sucursales' && (
+                        {sec === 'sucursales' && (() => {
+          const todosSuc = sucursalDetalle ? pedidos.filter(p => Number(p.sucursal_id || 1) === Number(sucursalDetalle.id) && p.estado !== 'Cancelado') : [];
+          const pendientesSuc = todosSuc.filter(p => p.estado !== 'Completado');
+          const saldoTotal = todosSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+          const saldoPendiente = pendientesSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
+          const listaFiltrada = filtroTransSuc === 'pendientes' ? pendientesSuc : filtroTransSuc === 'completados' ? todosSuc.filter(p => p.estado === 'Completado') : todosSuc;
+          const gruposDia = listaFiltrada.reduce((acc, p) => {
+            const f = p.creado_en ? new Date(p.creado_en).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'long' }) : 'Sin fecha';
+            if (!acc[f]) acc[f] = [];
+            acc[f].push(p);
+            return acc;
+          }, {});
+          return (
+            
           <View>
             {!sucursalDetalle ? (
               <View>
@@ -1073,19 +1086,8 @@ const [modalInfo, setModalInfo] = useState(null);
                   );
                 })}
               </View>
-            ) : (() => {
-                                      const todosSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(sucursalDetalle.id) && p.estado !== 'Cancelado');
-              const pendientesSuc = todosSuc.filter(p => p.estado !== 'Completado');
-              const saldoTotal = todosSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
-              const saldoPendiente = pendientesSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
-              const listaFiltrada = filtroTransSuc === 'pendientes' ? pendientesSuc : filtroTransSuc === 'completados' ? todosSuc.filter(p => p.estado === 'Completado') : todosSuc;
-              const gruposDia = listaFiltrada.reduce((acc, p) => {
-                const f = p.creado_en ? new Date(p.creado_en).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'long' }) : 'Sin fecha';
-                if (!acc[f]) acc[f] = [];
-                acc[f].push(p);
-                return acc;
-              }, {});
-              return (
+            ) : (
+              
                 <View>
                   <TouchableOpacity
                     style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}
@@ -1183,11 +1185,7 @@ const [modalInfo, setModalInfo] = useState(null);
                 </View>
               );
             })()}
-          </View>
-        )}
-            ))}
-          </View>
-        )}
+          
                   {sec === 'clientes' && (
         <View>
           <TextInput style={styles.campo} placeholder="Buscar cliente por nombre o teléfono..." placeholderTextColor="#6B7280" value={busqCli} onChangeText={setBusqCli} />
