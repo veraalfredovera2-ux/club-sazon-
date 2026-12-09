@@ -1094,16 +1094,19 @@ const [modalInfo, setModalInfo] = useState(null);
                     </View>
                   ) : (
                     <View>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                        <Text style={[styles.titulo, { marginBottom: 0 }]}>TRANSACCIONES</Text>
-                        <View style={{ flexDirection: 'row', gap: 6 }}>
-                          {[{ id: 'todos', lbl: 'Todos' }, { id: 'completados', lbl: 'Completados' }, { id: 'pendientes', lbl: 'Pendientes' }].map(f => (
-                            <TouchableOpacity key={f.id} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: filtroTransSuc === f.id ? DORADO : '#1F2937' }} onPress={() => setFiltroTransSuc(f.id)}>
-                              <Text style={{ color: filtroTransSuc === f.id ? '#000000' : '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{f.lbl}</Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
+                                          <View style={{ marginBottom: 10 }}>
+                        <Text style={[styles.titulo, { marginBottom: 8 }]}>TRANSACCIONES</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            {[{ id: 'todos', lbl: 'Todos' }, { id: 'completados', lbl: 'Completados' }, { id: 'pendientes', lbl: 'Pendientes' }].map(f => (
+                              <TouchableOpacity key={f.id} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: filtroTransSuc === f.id ? DORADO : '#1F2937' }} onPress={() => setFiltroTransSuc(f.id)}>
+                                <Text style={{ color: filtroTransSuc === f.id ? '#000000' : '#FFFFFF', fontSize: 12, fontWeight: '900' }}>{f.lbl}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </ScrollView>
                       </View>
+
                       {Object.keys(gruposDia).length === 0 ? (
                         <View style={styles.tarjetaPedido}><Text style={{ color: '#9CA3AF', fontSize: 12 }}>Sin transacciones en este filtro.</Text></View>
                       ) : (
@@ -1388,7 +1391,7 @@ const [modalInfo, setModalInfo] = useState(null);
               infoV.lista.map(p => (
                 <View key={p.id} style={styles.tarjetaPedido}>
                   <View style={styles.filaEntre}>
-                    <Text style={styles.numeroPedido}>{p.numero_pedido}</Text>
+                    <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900' }]}>{p.numero_pedido}</Text>
                     <Text style={{ color: '#22C55E', fontWeight: '900' }}>S/ {Number(p.total).toFixed(2)}</Text>
                   </View>
                   <Text style={styles.descripcionPedido}>{p.perfiles?.nombre_completo || 'Cliente'} • {p.metodo_pago} • {new Date(p.creado_en).toLocaleString()}</Text>
