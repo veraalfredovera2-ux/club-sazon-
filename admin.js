@@ -1180,9 +1180,6 @@ const [modalInfo, setModalInfo] = useState(null);
             })()}
           </View>
         )}
-            ))}
-          </View>
-        )}
                   {sec === 'clientes' && (
         <View>
           <TextInput style={styles.campo} placeholder="Buscar cliente por nombre o teléfono..." placeholderTextColor="#6B7280" value={busqCli} onChangeText={setBusqCli} />
