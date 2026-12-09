@@ -1073,7 +1073,7 @@ const [modalInfo, setModalInfo] = useState(null);
                   );
                 })}
               </View>
-            ) : (() => {
+            ) : ({(() => {
                                       const todosSuc = pedidos.filter(p => Number(p.sucursal_id || 1) === Number(sucursalDetalle.id) && p.estado !== 'Cancelado');
               const pendientesSuc = todosSuc.filter(p => p.estado !== 'Completado');
               const saldoTotal = todosSuc.reduce((acc, p) => acc + Number(p.total || 0), 0);
