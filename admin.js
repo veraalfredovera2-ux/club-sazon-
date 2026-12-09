@@ -53,7 +53,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
 const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', telefono_whatsapp: '', yape: '', plin: '' });
   const [mostrarFormSucursal, setMostrarFormSucursal] = useState(false);
 const [sucursalDetalle, setSucursalDetalle] = useState(null);
-const [vistaCartera, setVistaCartera] = useState('resumen');
+const [vistaCarteraSuc, setVistaCarteraSuc] = useState('resumen');
   const [nuevoRider, setNuevoRider] = useState({ nombre_completo: '', telefono: '', password: '', direccion_predeterminada: 'Lun a Dom: 12:00 pm - 10:00 pm' });
   const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
   const [nuevaCatTexto, setNuevaCatTexto] = useState('');
