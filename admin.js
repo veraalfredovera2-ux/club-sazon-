@@ -963,7 +963,7 @@ const mostrarLiq = pagoCalculadoRider['liq_' + r.id];
               )}
             </View>
           );
-        ))}
+        ))
       )}
     </View>
   )}
