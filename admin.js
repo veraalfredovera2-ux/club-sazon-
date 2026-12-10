@@ -901,6 +901,8 @@ const [modalInfo, setModalInfo] = useState(null);
 </TouchableOpacity>
 
 {mostrarLiq && (
+  <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: BORDE, paddingTop: 6 }}>
+
 
                   {pedidosEfectivoRider.length === 0 ? (
                     <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>
@@ -960,7 +962,8 @@ const [modalInfo, setModalInfo] = useState(null);
                         </View>
                       );
                     })
-                  )}
+  </View>
+)}
 </View>
                   <TouchableOpacity
                     style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
