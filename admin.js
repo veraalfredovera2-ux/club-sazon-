@@ -849,8 +849,7 @@ const [modalInfo, setModalInfo] = useState(null);
             );
             const netoAPagar = sueldoTotalRider - efectivoRestante;
             const mostrarCalculo = !!pagoCalculadoRider[r.id];
-const mostrarLiq = pagoCalculadoRider['liq_' + r.id];
-                      
+
             return (
               <View key={r.id} style={styles.tarjetaPedido}>
                 <Text style={styles.nombreProducto}>{r.nombre_completo}</Text>
@@ -885,26 +884,12 @@ const mostrarLiq = pagoCalculadoRider['liq_' + r.id];
              )}
                
                 <View style={{ backgroundColor: '#0B0C10', borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: BORDE }}>
-                  <TouchableOpacity
-  style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-  onPress={() => setPagoCalculadoRider({ ...pagoCalculadoRider, ['liq_' + r.id]: !mostrarLiq })}
->
-  <View style={{ flex: 1, paddingRight: 8 }}>
-    <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>
-      💵 LIQUIDACIÓN DE EFECTIVO ({pendientesEfectivoRider.length} rest.) {mostrarLiq ? '▲' : '▼'}
-    </Text>
-    <Text style={{ color: '#9CA3AF', fontSize: 10, marginTop: 2 }}>
-      {mostrarLiq ? 'Toca para ocultar lista' : `Toca para ver ${pedidosEfectivoRider.length} pedidos`}
-    </Text>
-  </View>
-  <Text style={{ color: efectivoRestante > 0 ? '#EF4444' : '#22C55E', fontSize: 13, fontWeight: '900' }}>
-    Restante: S/ {efectivoRestante.toFixed(2)}
-  </Text>
-</TouchableOpacity>
-
-{mostrarLiq && (
-  <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: BORDE, paddingTop: 6 }}>
-
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>💵 LIQUIDACIÓN DE EFECTIVO ({pendientesEfectivoRider.length} rest.)</Text>
+                    <Text style={{ color: efectivoRestante > 0 ? '#EF4444' : '#22C55E', fontSize: 13, fontWeight: '900' }}>
+                      Restante: S/ {efectivoRestante.toFixed(2)}
+                    </Text>
+                  </View>
 
                   {pedidosEfectivoRider.length === 0 ? (
                     <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>
@@ -958,17 +943,14 @@ const mostrarLiq = pagoCalculadoRider['liq_' + r.id];
                                 }
                               }}
                             >
-                                                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✅ Efectivo entregado</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          );
-        ))
-      )}
-    </View>
-  )}
-</View>
-    
+                              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✅ Efectivo entregado</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+
                   <TouchableOpacity
                     style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
                     onPress={() => setPagoCalculadoRider({ ...pagoCalculadoRider, [r.id]: !mostrarCalculo })}
