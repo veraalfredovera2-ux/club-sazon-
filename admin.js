@@ -962,8 +962,8 @@ const [modalInfo, setModalInfo] = useState(null);
                         </View>
                       );
                     })
-)}
 </View>
+)}
                   <TouchableOpacity
                     style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
                     onPress={() => setPagoCalculadoRider({ ...pagoCalculadoRider, [r.id]: !mostrarCalculo })}
