@@ -8,7 +8,7 @@ import {
   guardarPromoAdmin, eliminarPromoAdmin, guardarRecompensaAdmin, eliminarRecompensaAdmin,
   cambiarEstadoPedido, eliminarPedidoAdmin, subirImagenStorage,
   obtenerMotorizados, crearMotorizadoAdmin, actualizarHorarioMotorizado,
-  obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
+  actualizarSucursalAdmin, obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
   recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY, cargarSucursales, crearSucursalAdmin, eliminarSucursalAdmin, asignarSucursalUsuarioAdmin
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
@@ -57,6 +57,7 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [sucursalDetalle, setSucursalDetalle] = useState(null);
   const [vistaCarteraSuc, setVistaCarteraSuc] = useState('resumen');
   const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
+  const [editandoSucursal, setEditandoSucursal] = useState(null);
   const [cfg, setCfg] = useState({
     titularLimpio: 'Club Sazón', qr_yape: '', qr_plin: '',
     local_lat: '-12.069706', local_lng: '-77.033827',
@@ -1086,6 +1087,51 @@ const [modalInfo, setModalInfo] = useState(null);
                         <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>⏳ Transacciones pendientes ({pendientesSuc.length})</Text>
                         <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>›</Text>
                       </TouchableOpacity>
+<TouchableOpacity
+  style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: DORADO, marginTop: 6 }]}
+  onPress={() => setEditandoSucursal(editandoSucursal ? null : {
+    nombre: sucursalDetalle.nombre || '',
+    direccion: sucursalDetalle.direccion || '',
+    telefono_whatsapp: sucursalDetalle.telefono_whatsapp || '',
+    yape: sucursalDetalle.yape || '',
+    plin: sucursalDetalle.plin || '',
+  })}
+>
+  <Text style={[styles.textoBoton, { color: DORADO }]}>
+    {editandoSucursal ? '✕ Cerrar edición' : '✏️ Editar sucursal'}
+  </Text>
+</TouchableOpacity>
+
+{editandoSucursal && (
+  <View style={[styles.tarjetaPedido, { marginTop: 8, borderColor: DORADO }]}>
+    <Text style={[styles.nombreProducto, { marginBottom: 8 }]}>✏️ EDITAR {sucursalDetalle.nombre.toUpperCase()}</Text>
+    <TextInput style={styles.campo} placeholder="Nombre de la sucursal" placeholderTextColor="#6B7280" value={editandoSucursal.nombre} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, nombre: v })} />
+    <TextInput style={styles.campo} placeholder="Dirección del local" placeholderTextColor="#6B7280" value={editandoSucursal.direccion} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, direccion: v })} />
+    <TextInput style={styles.campo} placeholder="WhatsApp del local (ej: 51999888777)" placeholderTextColor="#6B7280" value={editandoSucursal.telefono_whatsapp} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, telefono_whatsapp: v })} />
+    <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.yape} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, yape: v })} />
+    <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.plin} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, plin: v })} />
+    <TouchableOpacity
+      style={[styles.boton, { backgroundColor: '#16A34A' }]}
+      onPress={async () => {
+        if (!editandoSucursal.nombre.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre de la sucursal.');
+        await actualizarSucursalAdmin(sucursalDetalle.id, {
+          nombre: editandoSucursal.nombre.trim(),
+          direccion: editandoSucursal.direccion.trim(),
+          telefono_whatsapp: editandoSucursal.telefono_whatsapp.trim(),
+          yape: editandoSucursal.yape.trim(),
+          plin: editandoSucursal.plin.trim(),
+        });
+        setSucursalDetalle({ ...sucursalDetalle, ...editandoSucursal });
+        setEditandoSucursal(null);
+        await cargarTablas();
+        mostrarAviso('Sucursal actualizada', 'Los datos de la sede se guardaron correctamente.');
+      }}
+    >
+      <Text style={styles.textoBoton}>💾 GUARDAR CAMBIOS</Text>
+    </TouchableOpacity>
+  </View>
+)}
+
                       {Number(sucursalDetalle.id) !== 1 && (
                         <TouchableOpacity style={[styles.boton, { backgroundColor: '#991B1B', marginTop: 6 }]} onPress={() => confirmarEliminar('Eliminar sucursal', `¿Eliminar "${sucursalDetalle.nombre}"?`, async () => { await eliminarSucursalAdmin(sucursalDetalle.id); setSucursalDetalle(null); await cargarTablas(); })}>
                           <Text style={styles.textoBoton}>Eliminar sucursal</Text>
