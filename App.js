@@ -507,6 +507,15 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
   }
 
   function clienteCanjea(rec) {
+      const estadoLocal = verificarEstadoLocalPeru(cfgPagos);
+  if (estadoLocal.cerrado) {
+    return mostrarAviso(
+      'Local cerrado',
+      estadoLocal.motivo === 'manual'
+        ? 'El restaurante se encuentra cerrado temporalmente. No se pueden canjear premios ahora.'
+        : `Nuestro horario de atención es de ${cfgPagos.hora_apertura || '12:00 PM'} a ${cfgPagos.hora_cierre || '11:00 PM'}. Vuelve dentro del horario para canjear.`
+    );
+  }
     const req = Number(rec.puntos_requeridos || 0);
     const saldoRestante = Math.max(0, Number(datosCli.puntos || 0) - req);
     pedirConfirmacion(
