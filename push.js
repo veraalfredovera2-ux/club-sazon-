@@ -56,16 +56,20 @@ export async function iniciarOneSignalWeb(usuario) {
   } catch (e) {}
 }
 export async function pedirPermisoPushWeb(usuario) {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      const p = await Notification.requestPermission();
-      return p === 'granted';
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        const p = await Notification.requestPermission();
+        return p === 'granted';
+      }
+      return false;
     }
+    await iniciarOneSignalWeb(usuario);
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
+  } catch (e) {
     return false;
   }
-  await iniciarOneSignalWeb(usuario);
-  const { status } = await Notifications.getPermissionsAsync();
-  return status === 'granted';
 }
 
 export async function mostrarNotificacionLocalNativa(titulo, cuerpo) {
