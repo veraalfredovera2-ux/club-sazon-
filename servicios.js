@@ -81,7 +81,7 @@ async function apiSupabase(ruta, metodo = 'GET', cuerpo = null) {
     }
   };
   if (metodo === 'GET') {
-    opciones.cache = 'no-store';
+    opciones.headers['Cache-Control'] = 'no-cache';
   }
   if (cuerpo) opciones.body = JSON.stringify(cuerpo);
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, opciones);
@@ -249,7 +249,7 @@ export async function registrarUsuario({ nombre, telefono, password }) {
 export async function ingresarUsuario({ telefono, password }) {
   const telLimpio = limpiarTelefono(telefono);
   if (telLimpio.length < 6 || !password) throw new Error('Ingresa tu teléfono y contraseña.');
-  const res = await apiSupabase(`perfiles?select=*&telefono=eq.${telLimpio}&limit=1`);
+  const res = await apiSupabase(`perfiles?select=*&telefono=eq.${encodeURIComponent(telLimpio)}&limit=1`);
   const perfil = Array.isArray(res) && res.length > 0 ? res.at(0) : null;
   if (!perfil) throw new Error('No existe una cuenta con ese teléfono.');
   if (String(perfil.password_hash || '') !== password.trim()) throw new Error('Contraseña incorrecta.');
