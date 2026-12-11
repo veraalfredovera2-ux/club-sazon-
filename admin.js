@@ -770,7 +770,7 @@ const [modalInfo, setModalInfo] = useState(null);
                           </View>
                         </View>
                         <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
-                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || 'N/A'} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
+                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || `CNJ-${String(cj.id || 0).padStart(4, '0')}`} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
                         <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
                         {pend && (
                           <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
