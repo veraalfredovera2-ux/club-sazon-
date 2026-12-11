@@ -8,6 +8,7 @@
     "android": {
       "package": "com.elsazonoriental.clubsazon",
       "versionCode": 1,
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./20261104_204552_0000.png",
         "backgroundColor": "#070709"
@@ -19,6 +20,21 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"
       ]
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./20261104_204552_0000.png",
+          "color": "#E50914",
+          "defaultChannel": "pedidos-sazon"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2c268336-e816-43e1-b62e-f3f4a199499e"
+      }
     },
     "web": {
       "favicon": "./20261104_204552_0000.png"
