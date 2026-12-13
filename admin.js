@@ -769,7 +769,7 @@ const [modalInfo, setModalInfo] = useState(null);
                             <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>{cj.estado}</Text>
                           </View>
                         </View>
-                        <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
+                        <Text style={styles.descripcionPedido}>Código: CNJ-{String(cj.codigo_canje || cj.id || '').slice(-6).toUpperCase()} · Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
                         <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || `CNJ-${String(cj.id || 0).padStart(4, '0')}`} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
                         <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
                         {pend && (
