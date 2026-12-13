@@ -111,8 +111,7 @@ const [modalInfo, setModalInfo] = useState(null);
       const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
         obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
-                ((u) => fetch(u + '/rest/v1/canjes?select=*&order=creado_en.desc', { headers: hdrs, cache: 'no-store' }).then(r => r.json()).catch(() => []))('https://' + 'pripxtsriyxhxfevokjg.supabase.co'),
-        
+        fetch(`${SUPABASE_URL}/rest/v1/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json())
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
       setRiders(rds); setClientes(clis);
@@ -694,6 +693,7 @@ const [modalInfo, setModalInfo] = useState(null);
         const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
         const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
         const tsC = (c) => new Date(c.creado_en).getTime();
+
         const cHoy = canjesAdmin.filter(c => tsC(c) >= inicioHoyUtc);
         const cAyer = canjesAdmin.filter(c => tsC(c) >= inicioAyerUtc && tsC(c) < inicioHoyUtc);
         const cEstaSem = canjesAdmin.filter(c => tsC(c) >= inicioSemanaUtc);
@@ -770,8 +770,8 @@ const [modalInfo, setModalInfo] = useState(null);
                           </View>
                         </View>
                         <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
-                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || `CNJ-${String(cj.id || '').slice(0, 6).toUpperCase()}`} · Puntos: -{cj.puntos_usados} pts</Text>
-                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en || cj.created_at || cj.fecha || Date.now()).toLocaleString()}</Text>
+                        <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || `CNJ-${String(cj.id || 0).padStart(4, '0')}`} • Puntos: -{cj.puntos_usados || recObj.puntos_requeridos || 0} pts</Text>
+                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
                         {pend && (
                           <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
                             <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
