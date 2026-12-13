@@ -693,7 +693,6 @@ const [modalInfo, setModalInfo] = useState(null);
         const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
         const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
         const tsC = (c) => new Date(c.creado_en).getTime();
-
         const cHoy = canjesAdmin.filter(c => tsC(c) >= inicioHoyUtc);
         const cAyer = canjesAdmin.filter(c => tsC(c) >= inicioAyerUtc && tsC(c) < inicioHoyUtc);
         const cEstaSem = canjesAdmin.filter(c => tsC(c) >= inicioSemanaUtc);
@@ -771,7 +770,7 @@ const [modalInfo, setModalInfo] = useState(null);
                         </View>
                         <Text style={styles.descripcionPedido}>Cliente: {cliObj.nombre_completo || 'Cliente'} • Tel: {cliObj.telefono || ''}</Text>
                         <Text style={styles.descripcionPedido}>Código: {cj.codigo_canje || `CNJ-${String(cj.id || '').slice(0, 6).toUpperCase()}`} · Puntos: -{cj.puntos_usados} pts</Text>
-                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en).toLocaleString()}</Text>
+                        <Text style={styles.descripcionPedido}>{new Date(cj.creado_en || cj.created_at || cj.fecha || Date.now()).toLocaleString()}</Text>
                         {pend && (
                           <TouchableOpacity style={[styles.boton, { backgroundColor: '#16A34A', marginTop: 8 }]} onPress={() => marcarCanjeEntregado(cj.id)}>
                             <Text style={styles.textoBoton}>✅ ENTREGAR PREMIO AL CLIENTE</Text>
