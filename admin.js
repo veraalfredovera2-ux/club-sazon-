@@ -111,7 +111,8 @@ const [modalInfo, setModalInfo] = useState(null);
       const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
         obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
-        fetch('https://supabase.co', { headers: { apikey: 'sb_publishable_5hV2V5cJYg842H5Rz15Q_Q_G5xNjR5', Authorization: 'Bearer sb_publishable_5hV2V5cJYg842H5Rz15Q_Q_G5xNjR5', 'Cache-Control': 'no-cache' }, cache: 'no-store' }).then(r => r.json()).catch(() => []),
+                ((u) => fetch(u + '/rest/v1/canjes?select=*&order=creado_en.desc', { headers: hdrs, cache: 'no-store' }).then(r => r.json()).catch(() => []))('https://' + 'pripxtsriyxhxfevokjg.supabase.co'),
+        
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
       setRiders(rds); setClientes(clis);
