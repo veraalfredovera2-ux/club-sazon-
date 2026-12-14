@@ -445,6 +445,41 @@ const [modalInfo, setModalInfo] = useState(null);
                     </View>
                   );
                 })()}
+                  <TouchableOpacity
+  style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: DORADO, marginTop: 8 }]}
+  onPress={() => {
+    const cod3 = String(p.numero_pedido || p.id || '').slice(-3);
+    const suc = sucursalesAdmin.find(s => Number(s.id) === Number(p.sucursal_id || 1))?.nombre || 'Sede Principal';
+    const dt = p.creado_en ? new Date(p.creado_en) : new Date();
+    const fechaStr = dt.toLocaleDateString('es-PE') + ' ' + dt.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+    const nomCli = p.perfiles?.nombre || p.cliente_nombre || 'Cliente';
+    const esEfectivo = String(p.metodo_pago || '').toLowerCase().includes('efectivo');
+    const pagoBadge = esEfectivo ? '[ COBRO EN EFECTIVO ]' : '[ PREPAGO ]';
+    const items = Array.isArray(p.pedido_detalles) ? p.pedido_detalles : [];
+    const lineasItems = items.map(d => {
+      const nom = d.nombre_item || d.productos?.nombre || d.nombre || 'Item';
+      const sub = Number(d.subtotal || (Number(d.precio_unitario || 0) * Number(d.cantidad || 1))).toFixed(2);
+      return `${d.cantidad}x ${nom}  S/${sub}`;
+    }).join('\n');
+    const qrUrl = 'https://api.qrserver.' + 'com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(String(p.numero_pedido || p.id));
+      + `<h2 style="margin:2px 0;">CLUB SAZÓN #${cod3}</h2>`
+      + `<div><b>${suc}</b></div>`
+      + `<div style="font-size:11px;">${fechaStr}</div>`
+      + `<hr/><div>Rider pickup code</div>`
+      + `<img src="${qrUrl}" style="width:130px;height:130px;margin:4px 0;"/>`
+      + `<div><b>PIN: ${p.numero_pedido || ''}</b></div>`
+      + `<hr/><div>Cliente:</div><div style="font-size:15px;"><b>${nomCli}</b></div>`
+      + `<div style="border:2px solid #000;padding:3px;margin:6px 0;font-weight:bold;">${pagoBadge}</div>`
+      + `<div>${items.length} Artículos · <b>Total: S/ ${Number(p.total || 0).toFixed(2)}</b></div>`
+      + `<hr/><div style="text-align:left;white-space:pre-wrap;font-size:11px;">${lineasItems}</div>`
+      + `<hr/><div style="text-align:left;font-size:10px;">Dir: ${String(p.direccion || '').split('|')[0]}<br/>Tel: ${telCli}</div>`
+      + `</body></html>`;
+    Linking.openURL('rawbt:data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  }}
+>
+  <Text style={[styles.textoBoton, { color: DORADO }]}>🖨️ IMPRIMIR TICKET 58MM</Text>
+</TouchableOpacity>
+
                     {!!telCli && (
                       <TouchableOpacity style={[styles.boton, { backgroundColor: '#0F766E', marginTop: 8 }]} onPress={() => { if (typeof window !== 'undefined') window.open(`https://wa.me{telCli}`, '_blank'); }}>
                         <Text style={styles.textoBoton}>💬 WHATSAPP AL CLIENTE</Text>
