@@ -584,3 +584,16 @@ export async function registrarMovimientoPersonalAdmin(datos) {
 export async function eliminarMovimientoPersonalAdmin(id) {
   return apiSupabase(`movimientos_personal?id=eq.${id}`, 'DELETE');
 }
+export async function cargarMensajesPedido(pedidoId) {
+  const res = await apiSupabase(`mensajes_pedido?pedido_id=eq.${pedidoId}&select=*&order=creado_en.asc`);
+  return Array.isArray(res) ? res : [];
+}
+
+export async function enviarMensajePedido(pedidoId, emisor, texto, fotoUrl = '') {
+  return apiSupabase('mensajes_pedido', 'POST', {
+    pedido_id: pedidoId,
+    emisor: String(emisor || 'cliente'),
+    texto: String(texto || '').trim(),
+    foto_url: String(fotoUrl || '').trim(),
+  });
+}
