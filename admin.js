@@ -60,7 +60,10 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
   const [editandoSucursal, setEditandoSucursal] = useState(null);
     const [sucursalFiltroPed, setSucursalFiltroPed] = useState('todas');
-
+  const [sucursalHistorial, setSucursalHistorial] = useState('todas');
+  const [busquedaHistorial, setBusquedaHistorial] = useState('');
+  const [metodoHistorial, setMetodoHistorial] = useState('todos');
+  
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
       .then(val => { if (val) setSucursalFiltroPed(val); })
@@ -1481,70 +1484,153 @@ const [modalInfo, setModalInfo] = useState(null);
         </View>
       )}
 
-      {sec === 'historial' && (() => {
-        const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
-        const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate()) + 5 * 3600 * 1000;
-        const msDia = 24 * 3600 * 1000;
-        const inicioAyerUtc = inicioHoyUtc - msDia;
-        const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
-        const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
-        const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
-        const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1) + 5 * 3600 * 1000;
-        const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1) + 5 * 3600 * 1000;
+        {sec === 'historial' && (() => {
+          const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
+          const inicioHoyUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), ahoraLima.getUTCDate(), 5, 0, 0);
+          const msDia = 24 * 3600 * 1000;
+          const inicioAyerUtc = inicioHoyUtc - msDia;
+          const diaSem = ahoraLima.getUTCDay() === 0 ? 6 : ahoraLima.getUTCDay() - 1;
+          const inicioSemanaUtc = inicioHoyUtc - diaSem * msDia;
+          const inicioSemanaPasadaUtc = inicioSemanaUtc - 7 * msDia;
+          const inicioMesUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth(), 1, 5, 0, 0);
+          const inicioMesPasadoUtc = Date.UTC(ahoraLima.getUTCFullYear(), ahoraLima.getUTCMonth() - 1, 1, 5, 0, 0);
 
-        const validos = historial.filter(p => p.estado === 'Completado');
-        const tsP = (p) => new Date(p.creado_en).getTime();
-        const vHoy = validos.filter(p => tsP(p) >= inicioHoyUtc);
-        const vAyer = validos.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc);
-        const vEstaSem = validos.filter(p => tsP(p) >= inicioSemanaUtc);
-        const vSemPas = validos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc);
-        const vEsteMes = validos.filter(p => tsP(p) >= inicioMesUtc);
-        const vMesPas = validos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc);
+          const baseSuc = (pedidos || []).filter(p => sucursalHistorial === 'todas' || String(p.sucursal_id ?? p.sucursal ?? '1') === String(sucursalHistorial));
+          const validos = baseSuc.filter(p => p.estado === 'Completado');
+          const tsP = (p) => new Date(p.creado_en).getTime();
+          const vHoy = validos.filter(p => tsP(p) >= inicioHoyUtc);
+          const vAyer = validos.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc);
+          const vEstaSem = validos.filter(p => tsP(p) >= inicioSemanaUtc);
+          const vSemPas = validos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc);
+          const vEsteMes = validos.filter(p => tsP(p) >= inicioMesUtc);
+          const vMesPas = validos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc);
 
-        const sumaV = (arr) => arr.reduce((a, p) => a + Number(p.total || 0), 0);
-        const mapaV = {
-          hoy: { titulo: 'Hoy', total: sumaV(vHoy), lista: vHoy },
-          ayer: { titulo: 'Ayer', total: sumaV(vAyer), lista: vAyer },
-          esta_semana: { titulo: 'Esta semana', total: sumaV(vEstaSem), lista: vEstaSem },
-          semana_pasada: { titulo: 'Semana pasada', total: sumaV(vSemPas), lista: vSemPas },
-          este_mes: { titulo: 'Este mes', total: sumaV(vEsteMes), lista: vEsteMes },
-          mes_pasado: { titulo: 'Mes pasado', total: sumaV(vMesPas), lista: vMesPas }
-        };
-        const infoV = mapaV[periodoVenta] || mapaV.hoy;
-
-        return (
-          <View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-              {[
-                { id: 'hoy', titulo: 'Hoy (se renueva c/día)', monto: sumaV(vHoy), cant: vHoy.length },
-                { id: 'ayer', titulo: 'Ayer', monto: sumaV(vAyer), cant: vAyer.length },
-                { id: 'esta_semana', titulo: 'Esta semana', monto: sumaV(vEstaSem), cant: vEstaSem.length },
-                { id: 'semana_pasada', titulo: 'Semana pasada', monto: sumaV(vSemPas), cant: vSemPas.length },
-                { id: 'este_mes', titulo: 'Este mes', monto: sumaV(vEsteMes), cant: vEsteMes.length },
-                { id: 'mes_pasado', titulo: 'Mes pasado', monto: sumaV(vMesPas), cant: vMesPas.length }
-              ].map(item => (
-                <TouchableOpacity key={item.id} onPress={() => setPeriodoVenta(item.id)} style={{ width: '48%', backgroundColor: periodoVenta === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoVenta === item.id ? DORADO : BORDE, borderRadius: 12, padding: 10 }}>
-                  <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
-                  <Text style={{ color: '#22C55E', fontSize: 18, fontWeight: '900', marginTop: 2 }}>S/ {item.monto.toFixed(2)}</Text>
-                  <Text style={{ color: DORADO, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{item.cant} pedidos</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.titulo}>VENTAS: {infoV.titulo.toUpperCase()} (S/ {infoV.total.toFixed(2)})</Text>
-            {infoV.lista.length === 0 ? (
-              <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin ventas completadas en este periodo.</Text></View>
-            ) : (
-              infoV.lista.map(p => (
-                <View key={p.id} style={styles.tarjetaPedido}>
-                  <View style={styles.filaEntre}>
-                    <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900' }]}>{p.numero_pedido}</Text>
-                    <Text style={{ color: '#22C55E', fontWeight: '900' }}>S/ {Number(p.total).toFixed(2)}</Text>
+          const sumaV = (arr) => arr.reduce((a, p) => a + Number(p.total || 0), 0);
+          const mapaV = {
+            hoy: { titulo: 'Hoy', total: sumaV(vHoy), lista: vHoy },
+            ayer: { titulo: 'Ayer', total: sumaV(vAyer), lista: vAyer },
+            esta_semana: { titulo: 'Esta semana', total: sumaV(vEstaSem), lista: vEstaSem },
+            semana_pasada: { titulo: 'Semana pasada', total: sumaV(vSemPas), lista: vSemPas },
+            este_mes: { titulo: 'Este mes', total: sumaV(vEsteMes), lista: vEsteMes },
+            mes_pasado: { titulo: 'Mes pasado', total: sumaV(vMesPas), lista: vMesPas },
+          };
+          const infoV = mapaV[periodoVenta] || mapaV.hoy;
+          const ticketProm = infoV.lista.length > 0 ? infoV.total / infoV.lista.length : 0;
+          const totYapePlin = infoV.lista.filter(p => /yape|plin/i.test(p.metodo_pago || '')).reduce((a, p) => a + Number(p.total || 0), 0);
+          const totEfectivo = infoV.lista.filter(p => /efectivo/i.test(p.metodo_pago || '')).reduce((a, p) => a + Number(p.total || 0), 0);
+          const totOtros = Math.max(0, infoV.total - totYapePlin - totEfectivo);
+          const conteoPlatos = {};
+          infoV.lista.forEach(p => {
+            (Array.isArray(p.items) ? p.items : []).forEach(it => {
+              const nm = it.nombre || it.titulo || '';
+              if (nm) conteoPlatos[nm] = (conteoPlatos[nm] || 0) + Number(it.cantidad || 1);
+            });
+          });
+          const topPlato = Object.entries(conteoPlatos).sort((a, b) => b[1] - a[1])[0];
+          const listaFiltrada = infoV.lista.filter(p => {
+            const q = busquedaHistorial.trim().toLowerCase();
+            const okQ = !q || (p.numero_pedido || '').toLowerCase().includes(q) || (p.perfiles?.nombre_completo || '').toLowerCase().includes(q);
+            const met = (p.metodo_pago || '').toLowerCase();
+            const okM = metodoHistorial === 'todos' || (metodoHistorial === 'digital' && /yape|plin/.test(met)) || (metodoHistorial === 'efectivo' && /efectivo/.test(met));
+            return okQ && okM;
+          });
+          return (
+            <View>
+              {sucursalesAdmin.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: sucursalHistorial === 'todas' ? DORADO : '#1F2937' }} onPress={() => setSucursalHistorial('todas')}>
+                      <Text style={{ color: sucursalHistorial === 'todas' ? '#000' : '#FFF', fontSize: 11, fontWeight: '900' }}>🏪 Todas las sedes</Text>
+                    </TouchableOpacity>
+                    {sucursalesAdmin.map(s => (
+                      <TouchableOpacity key={s.id} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: String(sucursalHistorial) === String(s.id) ? DORADO : '#1F2937' }} onPress={() => setSucursalHistorial(String(s.id))}>
+                        <Text style={{ color: String(sucursalHistorial) === String(s.id) ? '#000' : '#FFF', fontSize: 11, fontWeight: '900' }}>🏪 {s.nombre}</Text>
+                      </TouchableOpacity>
+                    ))}
                   </View>
-                  <Text style={styles.descripcionPedido}>{p.perfiles?.nombre_completo || 'Cliente'} • {p.metodo_pago} • {new Date(p.creado_en).toLocaleString()}</Text>
+                </ScrollView>
+              )}
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                {[
+                  { id: 'hoy', titulo: 'Hoy (se renueva c/día)', monto: sumaV(vHoy), cant: vHoy.length },
+                  { id: 'ayer', titulo: 'Ayer', monto: sumaV(vAyer), cant: vAyer.length },
+                  { id: 'esta_semana', titulo: 'Esta semana', monto: sumaV(vEstaSem), cant: vEstaSem.length },
+                  { id: 'semana_pasada', titulo: 'Semana pasada', monto: sumaV(vSemPas), cant: vSemPas.length },
+                  { id: 'este_mes', titulo: 'Este mes', monto: sumaV(vEsteMes), cant: vEsteMes.length },
+                  { id: 'mes_pasado', titulo: 'Mes pasado', monto: sumaV(vMesPas), cant: vMesPas.length },
+                ].map(item => (
+                  <TouchableOpacity key={item.id} onPress={() => setPeriodoVenta(item.id)} style={{ width: '48%', backgroundColor: TARJETA, borderRadius: 12, padding: 12, borderWidth: 1.5, borderColor: periodoVenta === item.id ? DORADO : BORDE }}>
+                    <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
+                    <Text style={{ color: '#22C55E', fontSize: 18, fontWeight: '900', marginTop: 4 }}>S/ {item.monto.toFixed(2)}</Text>
+                    <Text style={{ color: DORADO, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{item.cant} pedidos</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <View>
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>TICKET PROMEDIO</Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900' }}>S/ {ticketProm.toFixed(2)}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', flex: 1, paddingLeft: 10 }}>
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>PLATO ESTRELLA</Text>
+                    <Text numberOfLines={1} style={{ color: DORADO, fontSize: 13, fontWeight: '900' }}>{topPlato ? `${topPlato[0]} (${topPlato[1]})` : '—'}</Text>
+                  </View>
                 </View>
-              ))
-            )}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: BORDE }}>
+                  <Text style={{ color: '#A855F7', fontSize: 11, fontWeight: '900' }}>💜 Yape/Plin: S/ {totYapePlin.toFixed(2)}</Text>
+                  <Text style={{ color: '#22C55E', fontSize: 11, fontWeight: '900' }}>💵 Efectivo: S/ {totEfectivo.toFixed(2)}</Text>
+                  {totOtros > 0 && <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>Otros: S/ {totOtros.toFixed(2)}</Text>}
+                </View>
+                <TouchableOpacity
+                  style={{ marginTop: 10, backgroundColor: '#16A34A', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}
+                  onPress={() => {
+                    const nomSede = sucursalHistorial === 'todas' ? 'Todas las sedes' : (sucursalesAdmin.find(s => String(s.id) === String(sucursalHistorial))?.nombre || 'Sede');
+                    const txt = `📊 *CIERRE CLUB SAZÓN (${infoV.titulo.toUpperCase()})*\n🏪 ${nomSede}\n💰 Total: S/ ${infoV.total.toFixed(2)} (${infoV.lista.length} pedidos)\n🎟️ Ticket prom.: S/ ${ticketProm.toFixed(2)}\n💜 Yape/Plin: S/ ${totYapePlin.toFixed(2)}\n💵 Efectivo: S/ ${totEfectivo.toFixed(2)}`;
+                    Linking.openURL('https://' + 'wa.me/?text=' + encodeURIComponent(txt));
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>📤 COMPARTIR REPORTE POR WHATSAPP</Text>
+                </TouchableOpacity>
+              </View>
+                                <TextInput
+                style={[styles.campo, { marginBottom: 8 }]}
+                placeholder="🔍 Buscar por PED-... o nombre de cliente"
+                placeholderTextColor="#6B7280"
+                value={busquedaHistorial}
+                onChangeText={setBusquedaHistorial}
+              />
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                {[{ id: 'todos', lbl: 'Todos' }, { id: 'digital', lbl: '💜 Yape / Plin' }, { id: 'efectivo', lbl: '💵 Efectivo' }].map(m => (
+                  <TouchableOpacity key={m.id} onPress={() => setMetodoHistorial(m.id)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9, backgroundColor: metodoHistorial === m.id ? DORADO : '#1F2937' }}>
+                    <Text style={{ color: metodoHistorial === m.id ? '#000' : '#FFF', fontSize: 11, fontWeight: '900' }}>{m.lbl}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.titulo}>VENTAS: {infoV.titulo.toUpperCase()} (S/ {infoV.total.toFixed(2)})</Text>
+              {listaFiltrada.length === 0 ? (
+                <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>Sin ventas completadas en este filtro.</Text></View>
+              ) : (
+                listaFiltrada.map(p => (
+                  <View key={p.id} style={styles.tarjetaPedido}>
+                    <View style={styles.filaEntre}>
+                      <Text style={[styles.numeroPedido, { color: DORADO, fontWeight: '900' }]}>{p.numero_pedido}</Text>
+                      <Text style={{ color: '#22C55E', fontSize: 15, fontWeight: '900' }}>S/ {Number(p.total).toFixed(2)}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                      <Text style={styles.descripcionPedido}>{p.perfiles?.nombre_completo || 'Cliente'} · {p.metodo_pago || 'Pedido'}</Text>
+                      <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{p.creado_en ? new Date(p.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : ''}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          );
+        })()}
+
           </View>
         );
       })()}
