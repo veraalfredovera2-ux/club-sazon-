@@ -544,3 +544,43 @@ export async function eliminarSucursalAdmin(id) {
 export async function asignarSucursalUsuarioAdmin(id, sucursalId) {
   return apiSupabase(`perfiles?id=eq.${id}`, 'PATCH', { sucursal_id: Number(sucursalId || 1) });
 }
+export async function obtenerTrabajadoresAdmin() {
+  const res = await apiSupabase('trabajadores?select=*&order=id.asc');
+  return Array.isArray(res) ? res : [];
+}
+
+export async function crearTrabajadorAdmin(datos) {
+  return apiSupabase('trabajadores', 'POST', {
+    nombre: String(datos.nombre || '').trim(),
+    cargo: String(datos.cargo || 'Cocinero').trim(),
+    sucursal_id: Number(datos.sucursal_id || 1),
+    telefono: String(datos.telefono || '').trim(),
+    modalidad_pago: datos.modalidad_pago || 'diario',
+    sueldo_base: Number(datos.sueldo_base || 0),
+    dia_libre: String(datos.dia_libre || 'Martes').trim(),
+    activo: true
+  });
+}
+
+export async function eliminarTrabajadorAdmin(id) {
+  return apiSupabase(`trabajadores?id=eq.${id}`, 'DELETE');
+}
+
+export async function obtenerMovimientosPersonalAdmin() {
+  const res = await apiSupabase('movimientos_personal?select=*&order=fecha.desc,id.desc');
+  return Array.isArray(res) ? res : [];
+}
+
+export async function registrarMovimientoPersonalAdmin(datos) {
+  return apiSupabase('movimientos_personal', 'POST', {
+    trabajador_id: Number(datos.trabajador_id),
+    tipo: datos.tipo,
+    fecha: datos.fecha || new Date().toISOString().slice(0, 10),
+    monto: Number(datos.monto || 0),
+    nota: String(datos.nota || '').trim()
+  });
+}
+
+export async function eliminarMovimientoPersonalAdmin(id) {
+  return apiSupabase(`movimientos_personal?id=eq.${id}`, 'DELETE');
+}
