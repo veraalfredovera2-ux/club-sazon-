@@ -2,12 +2,12 @@
   "expo": {
     "name": "Club Sazón",
     "slug": "club-sazon",
-    "version": "2.0.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./20261104_204552_0000.png",
     "android": {
       "package": "com.elsazonoriental.clubsazon",
-      "versionCode": 1,
+      "versionCode": 2,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./20261104_204552_0000.png",
