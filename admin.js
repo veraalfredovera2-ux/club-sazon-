@@ -13,6 +13,7 @@ import {
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
 import * as PushMod from './push';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 function IconoAdminGrid({ tipo }) {
   const mapaIconos = {
@@ -58,6 +59,18 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [vistaCarteraSuc, setVistaCarteraSuc] = useState('resumen');
   const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
   const [editandoSucursal, setEditandoSucursal] = useState(null);
+    const [sucursalFiltroPed, setSucursalFiltroPed] = useState('todas');
+
+  useEffect(() => {
+    AsyncStorage.getItem('cs_admin_sucursal_ped')
+      .then(val => { if (val) setSucursalFiltroPed(val); })
+      .catch(() => {});
+  }, []);
+
+  const cambiarSucursalFiltroPed = (idSuc) => {
+    setSucursalFiltroPed(idSuc);
+    AsyncStorage.setItem('cs_admin_sucursal_ped', String(idSuc)).catch(() => {});
+  };
   const [cfg, setCfg] = useState({
     titularLimpio: 'Club Sazón', qr_yape: '', qr_plin: '',
     local_lat: '-12.069706', local_lng: '-77.033827',
@@ -84,26 +97,35 @@ const [modalInfo, setModalInfo] = useState(null);
     return () => clearInterval(tTablas);
   }, [sec]);
   
-  useEffect(() => {
+    useEffect(() => {
     const lista = pedidos || [];
     if (idsConocidosRef.current === null) {
       idsConocidosRef.current = new Set(lista.map(p => p.id));
       return;
     }
-    const nuevos = lista.filter(p => !idsConocidosRef.current.has(p.id) && p.estado === 'Pendiente');
+    const nuevos = lista.filter(p => {
+      if (idsConocidosRef.current.has(p.id)) return false;
+      if (p.estado !== 'Pendiente') return false;
+      if (sucursalFiltroPed !== 'todas') {
+        const sucId = String(p.sucursal_id ?? p.sucursal ?? '1');
+        if (sucId !== String(sucursalFiltroPed)) return false;
+      }
+      return true;
+    });
     lista.forEach(p => idsConocidosRef.current.add(p.id));
-        if (nuevos.length > 0 && sonidoActivo) {
+    if (nuevos.length > 0 && sonidoActivo) {
       if (PushMod.sonarAlertaPedido) PushMod.sonarAlertaPedido();
       else if (PushMod.reproducirTimbreAlerta) PushMod.reproducirTimbreAlerta();
       if (PushMod.mostrarNotificacionLocalNativa) {
+        const sucObj = sucursalesAdmin.find(s => String(s.id) === String(nuevos[0].sucursal_id ?? nuevos[0].sucursal ?? '1'));
+        const sucNombre = sucObj ? ` (${sucObj.nombre})` : '';
         PushMod.mostrarNotificacionLocalNativa(
-          'Nuevo pedido en Club Sazón!',
-          `Pedido ${nuevos.at(0).numero_pedido} por S/ ${(Number(nuevos.at(0).total || 0)).toFixed(2)}`
+          `Nuevo pedido en Club Sazón${sucNombre}!`,
+          `Pedido #${nuevos[0].numero_pedido} por S/ ${(Number(nuevos[0].total || 0)).toFixed(2)}`
         );
       }
-        }
-    
-  }, [pedidos, sonidoActivo]);
+    }
+  }, [pedidos, sonidoActivo, sucursalFiltroPed, sucursalesAdmin]);
 
   async function cargarTablas() {
     try {
@@ -187,11 +209,16 @@ const [modalInfo, setModalInfo] = useState(null);
     );
     }
   
-    const hoy = new Date().toDateString();
-  const pedidosHoy = pedidos.filter(p => new Date(p.creado_en).toDateString() === hoy && p.estado !== 'Cancelado');
+      const pedidosFiltradosSuc = (pedidos || []).filter(p => {
+    if (sucursalFiltroPed === 'todas') return true;
+    return String(p.sucursal_id ?? p.sucursal ?? '1') === String(sucursalFiltroPed);
+  });
+
+  const hoy = new Date().toDateString();
+  const pedidosHoy = pedidosFiltradosSuc.filter(p => new Date(p.creado_en).toDateString() === hoy && p.estado !== 'Cancelado');
   const ventasHoy = pedidosHoy.reduce((a, p) => a + Number(p.total || 0), 0);
-  const pendientes = pedidos.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado');
-  const historial = pedidos.filter(p => p.estado === 'Completado' || p.estado === 'Cancelado');
+  const pendientes = pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado');
+  const historial = pedidosFiltradosSuc.filter(p => p.estado === 'Completado' || p.estado === 'Cancelado');
   const canjesPendientes = (canjesAdmin || []).filter(c => c.estado === 'Pendiente' || c.estado === 'Solicitado');
   const catsDisponibles = Array.isArray(cfg.categorias_lista) && cfg.categorias_lista.length > 0
     ? cfg.categorias_lista
@@ -362,7 +389,7 @@ const [modalInfo, setModalInfo] = useState(null);
         const pSemPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
         const pEsteMes = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesUtc));
         const pMesPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
-        const pCancelados = pedidos.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
+        const pCancelados = pedidosFiltradosSuc.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
 
         const mapaP = {
           activos: { titulo: 'En curso', lista: pActivos },
@@ -385,6 +412,45 @@ const [modalInfo, setModalInfo] = useState(null);
         };
                             return (
           <View>
+                                          {sucursalesAdmin.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => cambiarSucursalFiltroPed('todas')}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                    backgroundColor: sucursalFiltroPed === 'todas' ? ROJO : TARJETA,
+                    borderWidth: 1,
+                    borderColor: sucursalFiltroPed === 'todas' ? DORADO : BORDE,
+                  }}
+                >
+                  <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>Todas las sedes</Text>
+                </TouchableOpacity>
+                {sucursalesAdmin.map((suc) => {
+                  const activo = String(sucursalFiltroPed) === String(suc.id);
+                  return (
+                    <TouchableOpacity
+                      key={suc.id}
+                      onPress={() => cambiarSucursalFiltroPed(String(suc.id))}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        backgroundColor: activo ? ROJO : TARJETA,
+                        borderWidth: 1,
+                        borderColor: activo ? DORADO : BORDE,
+                      }}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>
+                        {suc.nombre} {activo ? '🔔' : ''}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+              
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               {[
                 { id: 'activos', titulo: 'En curso (activos)', cant: pActivos.length },
