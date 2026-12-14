@@ -8,7 +8,7 @@ import {
   guardarPromoAdmin, eliminarPromoAdmin, guardarRecompensaAdmin, eliminarRecompensaAdmin,
   cambiarEstadoPedido, eliminarPedidoAdmin, subirImagenStorage,
   obtenerMotorizados, crearMotorizadoAdmin, actualizarHorarioMotorizado,
-  actualizarSucursalAdmin, obtenerClientesAdmin, cambiarClaveUsuarioAdmin, eliminarUsuarioAdmin,
+  actualizarSucursalAdmin, obtenerClientesAdmin, cambiarClaveClienteAdmin, eliminarUsuarioAdmin,
   recargarPuntosClienteAdmin, eliminarHistorialClienteAdmin, liquidarCajaRiderAdmin, SUPABASE_URL, SUPABASE_KEY, cargarSucursales, crearSucursalAdmin, eliminarSucursalAdmin, asignarSucursalUsuarioAdmin
 } from './servicios';
 import { seleccionarImagenGaleria } from './avisos';
@@ -1316,7 +1316,7 @@ const [modalInfo, setModalInfo] = useState(null);
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <TextInput style={[styles.campo, { flex: 1, marginBottom: 0 }]} placeholder="Nueva contraseña" placeholderTextColor="#6B7280" value={clavesNuevas[c.id] || ''} onChangeText={v => setClavesNuevas({ ...clavesNuevas, [c.id]: v })} />
-                  <TouchableOpacity style={[styles.boton, { marginTop: 0, paddingHorizontal: 14 }]} onPress={async () => { if (!clavesNuevas[c.id]) return; await cambiarClaveUsuarioAdmin(c.id, clavesNuevas[c.id]); setClavesNuevas({ ...clavesNuevas, [c.id]: '' }); await cargarTablas(); mostrarAviso('Clave actualizada', 'Contraseña cambiada.'); }}>
+                  <TouchableOpacity style={[styles.boton, { marginTop: 0, paddingHorizontal: 14 }]} onPress={async () => { if (!clavesNuevas[c.id]) return; await cambiarClaveClienteAdmin(c.id, clavesNuevas[c.id]); setClavesNuevas({ ...clavesNuevas, [c.id]: '' }); await cargarTablas(); mostrarAviso('Clave actualizada', 'Contraseña cambiada.'); }}>
                     <Text style={styles.textoBoton}>Cambiar</Text>
                   </TouchableOpacity>
                 </View>
