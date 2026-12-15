@@ -1693,11 +1693,11 @@ const [modalInfo, setModalInfo] = useState(null);
           mostrarAviso('Actualizado', 'Condiciones laborales guardadas.');
         };
 
-        const liquidarPeriodo = (trabajador, netoPagar) => {
-          confirmarEliminar(
-            'Liquidar periodo',
-            `¿Confirmas el pago neto de ${MONEDA_SIMBOLO} ${netoPagar.toFixed(2)} a ${trabajador.nombre_completo} y cerrar su periodo actual?`,
-            async () => {
+                const liquidarPeriodo = (trabajador, netoPagar) => {
+          setModalConfirm({
+            titulo: 'Liquidar periodo',
+            mensaje: `¿Confirmas el pago neto de ${MONEDA_SIMBOLO} ${netoPagar.toFixed(2)} a ${trabajador.nombre_completo} y cerrar su periodo actual?`,
+            onConfirm: async () => {
               await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal?trabajador_id=eq.${trabajador.id}&liquidado=eq.false`, {
                 method: 'PATCH',
                 headers: hdrs,
@@ -1718,8 +1718,9 @@ const [modalInfo, setModalInfo] = useState(null);
               await cargarTablas();
               mostrarAviso('Periodo liquidado', `Pago registrado para ${trabajador.nombre_completo}.`);
             }
-          );
+          });
         };
+
                 return (
           <View>
             {sucursalesAdmin.length > 0 && (
@@ -1867,6 +1868,3 @@ const [modalInfo, setModalInfo] = useState(null);
           </View>
         );
       })()}
-      </ScrollView>
-    );
-}
