@@ -1791,7 +1791,11 @@ const [modalInfo, setModalInfo] = useState(null);
                 const diasLibres = movsActivos.filter(m => m.tipo === 'DIA_LIBRE').length;
                 const feriadosTrab = movsActivos.filter(m => m.tipo === 'FERIADO').length;
                 const faltas = movsActivos.filter(m => m.tipo === 'FALTA').length;
-                const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos);
+                const efectivoCaja = (Array.isArray(pedidos) ? pedidos : [])
+                 .filter(p => String(p.rider_id) === String(emp.id) && p.estado === 'Entregado' && String(p.metodo_pago || '').toLowerCase() === 'efectivo' && !p.efectivo_entregado)
+                 .reduce((a, b) => a + Number(b.total || 0), 0);
+                const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos - efectivoCaja);
+
                 const nombreSede = sucursalesAdmin.find(s => String(s.id) === String(emp.sucursal_id || 1))?.nombre || `Sede #${emp.sucursal_id || 1}`;
 
                 return (
@@ -1822,9 +1826,17 @@ const [modalInfo, setModalInfo] = useState(null);
                         <Text style={{ color: '#22C55E', fontSize: 15, fontWeight: '900' }}>{MONEDA_SIMBOLO} {netoPagar.toFixed(2)}</Text>
                       </View>
                       <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#0B0B10', padding: 7, borderRadius: 8 }}>
+              
                         <Text style={{ color: '#FCA5A5', fontSize: 9, fontWeight: '800' }}>ADELANTOS</Text>
                         <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '900' }}>- {MONEDA_SIMBOLO} {totalAdelantos.toFixed(2)}</Text>
                       </View>
+                   {efectivoCaja > 0 && (
+                    <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#450A0A', padding: 7, borderRadius: 8, borderWidth: 1, borderColor: '#EF4444' }}>
+                    <Text style={{ color: '#FCA5A5', fontSize: 9, fontWeight: '800' }}>EN CAJA (SIN ENTREGAR)</Text>
+                    <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '900' }}>- {MONEDA_SIMBOLO} {efectivoCaja.toFixed(2)}</Text>
+                     </View>
+                      )}
+
                       <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#0B0B10', padding: 7, borderRadius: 8 }}>
                         <Text style={{ color: '#FDE047', fontSize: 9, fontWeight: '800' }}>FERIADOS / BONOS</Text>
                         <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>+ {MONEDA_SIMBOLO} {totalBonosFeriados.toFixed(2)}</Text>
