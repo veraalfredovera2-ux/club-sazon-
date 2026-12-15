@@ -1687,14 +1687,14 @@ const [modalInfo, setModalInfo] = useState(null);
           });
         };
 
-        const registrarMovimiento = async () => {
+                const registrarMovimiento = async () => {
           if (!modalMovPersonal) return;
           const { trabajador, tipo, monto, nota, fecha } = modalMovPersonal;
           const mNum = Number(monto || 0);
           if (['ADELANTO', 'BONO', 'FERIADO', 'DESCUENTO'].includes(tipo) && mNum <= 0) {
             return mostrarAviso('Monto inválido', 'Ingresa un monto mayor a 0.');
           }
-          await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
             method: 'POST',
             headers: hdrs,
             body: JSON.stringify({
@@ -1707,6 +1707,10 @@ const [modalInfo, setModalInfo] = useState(null);
               liquidado: false
             })
           });
+          if (!res.ok) {
+            const errTxt = await res.text();
+            return mostrarAviso('Error al guardar', errTxt || 'Supabase rechazó el registro.');
+          }
           setModalMovPersonal(null);
           await cargarTablas();
           mostrarAviso('Registrado', 'Movimiento guardado en la ficha del trabajador.');
