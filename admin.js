@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ScrollView, Image, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, ScrollView, Image, Alert, ActivityIndicator, Linking, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { styles, DORADO, ROJO, FONDO, TARJETA, BORDE } from './estilos';
 import {
