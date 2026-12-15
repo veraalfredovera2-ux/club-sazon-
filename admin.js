@@ -1792,10 +1792,9 @@ const [modalInfo, setModalInfo] = useState(null);
                 const feriadosTrab = movsActivos.filter(m => m.tipo === 'FERIADO').length;
                 const faltas = movsActivos.filter(m => m.tipo === 'FALTA').length;
                 const efectivoCaja = (Array.isArray(pedidos) ? pedidos : [])
-                 .filter(p => String(p.rider_id) === String(emp.id) && p.estado === 'Entregado' && String(p.metodo_pago || '').toLowerCase() === 'efectivo' && !p.efectivo_entregado)
-                 .reduce((a, b) => a + Number(b.total || 0), 0);
-                const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos - efectivoCaja);
-
+  .filter(p => String(p.rider_id) === String(emp.id) && p.estado === 'Completado' && p.metodo_pago === 'Efectivo' && p.estado_rider !== 'Liquidado en caja')
+  .reduce((a, b) => a + Number(b.total || 0), 0);
+const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos - efectivoCaja);
                 const nombreSede = sucursalesAdmin.find(s => String(s.id) === String(emp.sucursal_id || 1))?.nombre || `Sede #${emp.sucursal_id || 1}`;
 
                 return (
