@@ -29,6 +29,7 @@ function IconoAdminGrid({ tipo }) {
     config: 'settings-outline',
       sucursales: 'storefront-outline',
     historial: 'stats-chart-outline',
+    personal: 'people-circle-outline',
     salir: 'log-out-outline'
   };
     return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
@@ -63,6 +64,12 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [sucursalHistorial, setSucursalHistorial] = useState('todas');
   const [busquedaHistorial, setBusquedaHistorial] = useState('');
   const [metodoHistorial, setMetodoHistorial] = useState('todos');
+    const MONEDA_SIMBOLO = 'S/';
+  const [personalLista, setPersonalLista] = useState([]);
+  const [movsPersonal, setMovsPersonal] = useState([]);
+  const [sucursalPersonal, setSucursalPersonal] = useState('todas');
+  const [modalMovPersonal, setModalMovPersonal] = useState(null);
+  const [modalConfigPersonal, setModalConfigPersonal] = useState(null);
   
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
@@ -130,22 +137,27 @@ const [modalInfo, setModalInfo] = useState(null);
     }
   }, [pedidos, sonidoActivo, sucursalFiltroPed, sucursalesAdmin]);
 
-  async function cargarTablas() {
+    async function cargarTablas() {
     try {
-            const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
-      const [c, pr, rec, cPagos, rds, clis, cjsRes] = await Promise.all([
+      const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+      const [c, pr, rec, cPagos, rds, clis, cjsRes, persRes, movsRes] = await Promise.all([
         obtenerCatalogo(false), obtenerPromociones(false), obtenerRecompensas(false),
         obtenerConfigPagos(), obtenerMotorizados(), obtenerClientesAdmin(),
-        fetch(`${SUPABASE_URL}/rest/v1/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json())
+        fetch(`${SUPABASE_URL}/rest/v1/canjes?select=*&order=creado_en.desc&limit=100`, { headers: hdrs, cache: 'no-store' }).then(r => r.json()).catch(() => []),
+        fetch(`${SUPABASE_URL}/rest/v1/perfiles?select=*&rol=neq.cliente&order=nombre_completo.asc`, { headers: hdrs, cache: 'no-store' }).then(r => r.json()).catch(() => []),
+        fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal?select=*&order=creado_en.desc&limit=300`, { headers: hdrs, cache: 'no-store' }).then(r => r.json()).catch(() => [])
       ]);
       setCatalogo(c); setPromos(pr); setRecompensas(rec);
       setRiders(rds); setClientes(clis);
       setCanjesAdmin(Array.isArray(cjsRes) ? cjsRes : []);
+      setPersonalLista(Array.isArray(persRes) ? persRes : []);
+      setMovsPersonal(Array.isArray(movsRes) ? movsRes : []);
       if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
       cargarSucursales().then(s => setSucursalesAdmin(Array.isArray(s) ? s : [])).catch(() => setSucursalesAdmin([]));
-      
     } catch (e) {}
   }
+
+
   async function agregarCategoriaAdmin() {
     const limpia = nuevaCatTexto.replace(/[|~]/g, '').trim();
     if (!limpia) return mostrarAviso('Campo vacío', 'Escribe el nombre de la categoría.');
@@ -240,6 +252,7 @@ const [modalInfo, setModalInfo] = useState(null);
     { id: 'config', tipo: 'config', label: 'Config. negocio', badge: 0 },
     { id: 'sucursales', tipo: 'sucursales', label: 'Sucursales', badge: sucursalesAdmin.length },
     { id: 'historial', tipo: 'historial', label: 'Historial ventas', badge: 0 },
+    { id: 'personal', tipo: 'personal', label: 'Personal / Planilla', badge: personalLista.length },
     { id: 'salir', tipo: 'salir', label: 'Cerrar sesión', badge: 0 }
   ];
 
