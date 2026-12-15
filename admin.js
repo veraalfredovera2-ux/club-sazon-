@@ -1647,3 +1647,223 @@ const [modalInfo, setModalInfo] = useState(null);
   );
                             }
                             
+      {sec === 'personal' && (() => {
+        const hdrs = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+        const filtrados = personalLista.filter(emp => sucursalPersonal === 'todas' || String(emp.sucursal_id || 1) === String(sucursalPersonal));
+
+        const registrarMovimiento = async () => {
+          if (!modalMovPersonal) return;
+          const { trabajador, tipo, monto, nota, fecha } = modalMovPersonal;
+          const mNum = Number(monto || 0);
+          if (['ADELANTO', 'BONO', 'FERIADO', 'DESCUENTO'].includes(tipo) && mNum <= 0) {
+            return mostrarAviso('Monto inválido', 'Ingresa un monto mayor a 0.');
+          }
+          await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
+            method: 'POST',
+            headers: hdrs,
+            body: JSON.stringify({
+              trabajador_id: trabajador.id,
+              sucursal_id: Number(trabajador.sucursal_id || 1),
+              tipo,
+              monto: mNum,
+              fecha: fecha || new Date().toISOString().slice(0, 10),
+              nota: String(nota || '').trim(),
+              liquidado: false
+            })
+          });
+          setModalMovPersonal(null);
+          await cargarTablas();
+          mostrarAviso('Registrado', 'Movimiento guardado en la ficha del trabajador.');
+        };
+
+        const guardarConfigLaboral = async () => {
+          if (!modalConfigPersonal) return;
+          const { trabajador, sueldo_base, frecuencia_pago, dia_descanso } = modalConfigPersonal;
+          await fetch(`${SUPABASE_URL}/rest/v1/perfiles?id=eq.${trabajador.id}`, {
+            method: 'PATCH',
+            headers: hdrs,
+            body: JSON.stringify({
+              sueldo_base: Number(sueldo_base || 0),
+              frecuencia_pago: frecuencia_pago || 'Semanal',
+              dia_descanso: dia_descanso || 'Lunes'
+            })
+          });
+          setModalConfigPersonal(null);
+          await cargarTablas();
+          mostrarAviso('Actualizado', 'Condiciones laborales guardadas.');
+        };
+
+        const liquidarPeriodo = (trabajador, netoPagar) => {
+          confirmarEliminar(
+            'Liquidar periodo',
+            `¿Confirmas el pago neto de ${MONEDA_SIMBOLO} ${netoPagar.toFixed(2)} a ${trabajador.nombre_completo} y cerrar su periodo actual?`,
+            async () => {
+              await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal?trabajador_id=eq.${trabajador.id}&liquidado=eq.false`, {
+                method: 'PATCH',
+                headers: hdrs,
+                body: JSON.stringify({ liquidado: true })
+              });
+              await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
+                method: 'POST',
+                headers: hdrs,
+                body: JSON.stringify({
+                  trabajador_id: trabajador.id,
+                  sucursal_id: Number(trabajador.sucursal_id || 1),
+                  tipo: 'PAGO_SUELDO',
+                  monto: netoPagar,
+                  nota: 'Liquidación de periodo',
+                  liquidado: true
+                })
+              });
+              await cargarTablas();
+              mostrarAviso('Periodo liquidado', `Pago registrado para ${trabajador.nombre_completo}.`);
+            }
+          );
+        };
+                return (
+          <View>
+            {sucursalesAdmin.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <TouchableOpacity onPress={() => setSucursalPersonal('todas')} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: sucursalPersonal === 'todas' ? ROJO : TARJETA, borderWidth: 1, borderColor: BORDE }}>
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>Todas las sedes</Text>
+                  </TouchableOpacity>
+                  {sucursalesAdmin.map(s => (
+                    <TouchableOpacity key={s.id} onPress={() => setSucursalPersonal(String(s.id))} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: String(sucursalPersonal) === String(s.id) ? ROJO : TARJETA, borderWidth: 1, borderColor: BORDE }}>
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{s.nombre}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+            )}
+
+            {filtrados.length === 0 ? (
+              <View style={styles.tarjetaVacia}><Text style={styles.textoVacio}>No hay trabajadores registrados en esta sede.</Text></View>
+            ) : (
+              filtrados.map(emp => {
+                const movsActivos = movsPersonal.filter(m => m.trabajador_id === emp.id && !m.liquidado);
+                const movsTodos = movsPersonal.filter(m => m.trabajador_id === emp.id).slice(0, 6);
+                const sueldoBase = Number(emp.sueldo_base || 0);
+                const totalAdelantos = movsActivos.filter(m => m.tipo === 'ADELANTO').reduce((a, b) => a + Number(b.monto || 0), 0);
+                const totalBonosFeriados = movsActivos.filter(m => m.tipo === 'BONO' || m.tipo === 'FERIADO').reduce((a, b) => a + Number(b.monto || 0), 0);
+                const totalDescuentos = movsActivos.filter(m => m.tipo === 'DESCUENTO' || m.tipo === 'FALTA').reduce((a, b) => a + Number(b.monto || 0), 0);
+                const diasLibres = movsActivos.filter(m => m.tipo === 'DIA_LIBRE').length;
+                const feriadosTrab = movsActivos.filter(m => m.tipo === 'FERIADO').length;
+                const faltas = movsActivos.filter(m => m.tipo === 'FALTA').length;
+                const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos);
+                const nombreSede = sucursalesAdmin.find(s => String(s.id) === String(emp.sucursal_id || 1))?.nombre || `Sede #${emp.sucursal_id || 1}`;
+
+                return (
+                  <View key={emp.id} style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: '#FFF', fontSize: 15, fontWeight: '900' }}>{emp.nombre_completo || 'Sin nombre'}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{String(emp.rol || 'personal').toUpperCase()} • {nombreSede} • Tel: {emp.telefono || '-'}</Text>
+                        <Text style={{ color: DORADO, fontSize: 11, fontWeight: '800', marginTop: 2 }}>Pago {emp.frecuencia_pago || 'Semanal'} • Descanso fijo: {emp.dia_descanso || 'Lunes'}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => setModalConfigPersonal({ trabajador: emp, sueldo_base: String(sueldoBase), frecuencia_pago: emp.frecuencia_pago || 'Semanal', dia_descanso: emp.dia_descanso || 'Lunes' })} style={{ backgroundColor: '#1F2937', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: BORDE }}>
+                        <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>SUELDO / LIBRE</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      <View style={{ flex: 1, minWidth: '45%', backgroundColor: '#0B0B10', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: BORDE }}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 9, fontWeight: '800' }}>SUELDO BASE ({String(emp.frecuencia_pago || 'Semanal').toUpperCase()})</Text>
+                        <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900' }}>{MONEDA_SIMBOLO} {sueldoBase.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: '45%', backgroundColor: '#052E16', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#16A34A' }}>
+                        <Text style={{ color: '#86EFAC', fontSize: 9, fontWeight: '800' }}>NETO A PAGAR AHORA</Text>
+                        <Text style={{ color: '#22C55E', fontSize: 15, fontWeight: '900' }}>{MONEDA_SIMBOLO} {netoPagar.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#0B0B10', padding: 7, borderRadius: 8 }}>
+                        <Text style={{ color: '#FCA5A5', fontSize: 9, fontWeight: '800' }}>ADELANTOS</Text>
+                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '900' }}>- {MONEDA_SIMBOLO} {totalAdelantos.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#0B0B10', padding: 7, borderRadius: 8 }}>
+                        <Text style={{ color: '#FDE047', fontSize: 9, fontWeight: '800' }}>FERIADOS / BONOS</Text>
+                        <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>+ {MONEDA_SIMBOLO} {totalBonosFeriados.toFixed(2)}</Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: '30%', backgroundColor: '#0B0B10', padding: 7, borderRadius: 8 }}>
+                        <Text style={{ color: '#93C5FD', fontSize: 9, fontWeight: '800' }}>DÍAS PERIODO</Text>
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>Libres: {diasLibres} | Fer: {feriadosTrab} | Faltas: {faltas}</Text>
+                      </View>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      <TouchableOpacity onPress={() => setModalMovPersonal({ trabajador: emp, tipo: 'ADELANTO', monto: '', nota: '', fecha: new Date().toISOString().slice(0, 10) })} style={{ flex: 1, minWidth: '30%', backgroundColor: '#7F1D1D', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}>
+                        <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>+ ADELANTO</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setModalMovPersonal({ trabajador: emp, tipo: 'FERIADO', monto: '', nota: 'Feriado trabajado', fecha: new Date().toISOString().slice(0, 10) })} style={{ flex: 1, minWidth: '30%', backgroundColor: '#78350F', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}>
+                        <Text style={{ color: DORADO, fontSize: 10, fontWeight: '900' }}>+ FERIADO / BONO</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setModalMovPersonal({ trabajador: emp, tipo: 'DIA_LIBRE', monto: '0', nota: 'Día libre tomado', fecha: new Date().toISOString().slice(0, 10) })} style={{ flex: 1, minWidth: '30%', backgroundColor: '#1E3A8A', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}>
+                        <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>+ DÍA LIBRE / FALTA</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => liquidarPeriodo(emp, netoPagar)} style={{ width: '100%', backgroundColor: '#16A34A', paddingVertical: 9, borderRadius: 8, alignItems: 'center', marginTop: 2 }}>
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>LIQUIDAR Y PAGAR PERIODO ({MONEDA_SIMBOLO} {netoPagar.toFixed(2)})</Text>
+                      </TouchableOpacity>
+                    </View>
+                    {movsTodos.length > 0 && (
+                      <View style={{ backgroundColor: '#0B0B10', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: BORDE }}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '900', marginBottom: 4 }}>ÚLTIMOS MOVIMIENTOS:</Text>
+                        {movsTodos.map(m => (
+                          <View key={m.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3, borderBottomWidth: 0.5, borderBottomColor: '#1F2937' }}>
+                            <Text style={{ color: m.liquidado ? '#6B7280' : '#E5E7EB', fontSize: 11, flex: 1 }}>
+                              {m.fecha} • {m.tipo.replace('_', ' ')} {m.nota ? `(${m.nota})` : ''} {m.liquidado ? '[Pagado]' : ''}
+                            </Text>
+                            {Number(m.monto || 0) > 0 && (
+                              <Text style={{ color: ['ADELANTO', 'DESCUENTO', 'FALTA'].includes(m.tipo) ? '#EF4444' : '#22C55E', fontSize: 11, fontWeight: '900' }}>
+                                {['ADELANTO', 'DESCUENTO', 'FALTA'].includes(m.tipo) ? '-' : '+'} {MONEDA_SIMBOLO} {Number(m.monto).toFixed(2)}
+                              </Text>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })
+            )}
+
+            {modalMovPersonal && (
+              <View style={{ backgroundColor: TARJETA, borderWidth: 1.5, borderColor: DORADO, borderRadius: 14, padding: 14, marginTop: 10 }}>
+                <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900', marginBottom: 8 }}>Registrar en {modalMovPersonal.trabajador.nombre_completo}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {['ADELANTO', 'FERIADO', 'BONO', 'DIA_LIBRE', 'FALTA', 'DESCUENTO'].map(tp => (
+                    <TouchableOpacity key={tp} onPress={() => setModalMovPersonal(prev => ({ ...prev, tipo: tp }))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: modalMovPersonal.tipo === tp ? ROJO : '#0B0B10', borderWidth: 1, borderColor: BORDE }}>
+                      <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>{tp.replace('_', ' ')}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {modalMovPersonal.tipo !== 'DIA_LIBRE' && (
+                  <TextInput style={[styles.campo, { marginBottom: 8 }]} placeholder={`Monto en ${MONEDA_SIMBOLO} (ej. 50)`} placeholderTextColor="#6B7280" keyboardType="numeric" value={modalMovPersonal.monto} onChangeText={v => setModalMovPersonal(prev => ({ ...prev, monto: v }))} />
+                )}
+                <TextInput style={[styles.campo, { marginBottom: 8 }]} placeholder="Fecha (AAAA-MM-DD)" placeholderTextColor="#6B7280" value={modalMovPersonal.fecha} onChangeText={v => setModalMovPersonal(prev => ({ ...prev, fecha: v }))} />
+                <TextInput style={[styles.campo, { marginBottom: 10 }]} placeholder="Nota / Motivo" placeholderTextColor="#6B7280" value={modalMovPersonal.nota} onChangeText={v => setModalMovPersonal(prev => ({ ...prev, nota: v }))} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity onPress={() => setModalMovPersonal(null)} style={{ flex: 1, backgroundColor: '#1F2937', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>CANCELAR</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={registrarMovimiento} style={{ flex: 1, backgroundColor: '#16A34A', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>GUARDAR</Text></TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {modalConfigPersonal && (
+              <View style={{ backgroundColor: TARJETA, borderWidth: 1.5, borderColor: DORADO, borderRadius: 14, padding: 14, marginTop: 10 }}>
+                <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900', marginBottom: 8 }}>Sueldo y Descanso: {modalConfigPersonal.trabajador.nombre_completo}</Text>
+                <TextInput style={[styles.campo, { marginBottom: 8 }]} placeholder={`Sueldo base (${MONEDA_SIMBOLO})`} placeholderTextColor="#6B7280" keyboardType="numeric" value={modalConfigPersonal.sueldo_base} onChangeText={v => setModalConfigPersonal(prev => ({ ...prev, sueldo_base: v }))} />
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                  {['Diario', 'Semanal', 'Quincenal', 'Mensual'].map(fr => (
+                    <TouchableOpacity key={fr} onPress={() => setModalConfigPersonal(prev => ({ ...prev, frecuencia_pago: fr }))} style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: 'center', backgroundColor: modalConfigPersonal.frecuencia_pago === fr ? ROJO : '#0B0B10', borderWidth: 1, borderColor: BORDE }}>
+                      <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>{fr}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput style={[styles.campo, { marginBottom: 10 }]} placeholder="Día de descanso fijo (ej. Lunes)" placeholderTextColor="#6B7280" value={modalConfigPersonal.dia_descanso} onChangeText={v => setModalConfigPersonal(prev => ({ ...prev, dia_descanso: v }))} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity onPress={() => setModalConfigPersonal(null)} style={{ flex: 1, backgroundColor: '#1F2937', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>CANCELAR</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={guardarConfigLaboral} style={{ flex: 1, backgroundColor: '#16A34A', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>GUARDAR CONFIG</Text></TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </View>
+        );
+      })()}
