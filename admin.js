@@ -1867,3 +1867,6 @@ const [modalInfo, setModalInfo] = useState(null);
           </View>
         );
       })()}
+      </ScrollView>
+    );
+}
