@@ -1641,12 +1641,9 @@ const [modalInfo, setModalInfo] = useState(null);
                 ))
               )}
             </View>
-        );
-      })()}
-    </ScrollView>
-  );
-                            }
-                            
+                          );
+    })()}
+      
       {sec === 'personal' && (() => {
         const hdrs = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
         const filtrados = personalLista.filter(emp => sucursalPersonal === 'todas' || String(emp.sucursal_id || 1) === String(sucursalPersonal));
@@ -1868,3 +1865,6 @@ const [modalInfo, setModalInfo] = useState(null);
           </View>
         );
       })()}
+    </ScrollView>
+  );
+                                                                                                                                                                                             }
