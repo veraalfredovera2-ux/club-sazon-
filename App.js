@@ -151,6 +151,29 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
   const [notas, setNotas] = useState('');
   const [comprobanteUrl, setComprobanteUrl] = useState('');
   const [subiendoComp, setSubiendoComp] = useState(false);
+    const [comprobantePropinaUrl, setComprobantePropinaUrl] = useState('');
+  const [subiendoCompPropina, setSubiendoCompPropina] = useState(false);
+  const [alertaVerifPago, setAlertaVerifPago] = useState('');
+    const verificarCapturaMonto = async (dataUrl, montoEsperado, etiqueta = 'pago') => {
+    try {
+      if (typeof window !== 'undefined' && 'TextDetector' in window) {
+        const img = new window.Image();
+        img.src = dataUrl;
+        await new Promise(r => { img.onload = r; img.onerror = r; });
+        const detector = new window.TextDetector();
+        const textos = await detector.detect(img);
+        const todo = textos.map(t => t.rawValue).join(' ').replace(/,/g, '.');
+        const mStr = Number(montoEsperado).toFixed(2);
+        const mEnt = String(Math.floor(Number(montoEsperado)));
+        if (todo.includes(mStr) || new RegExp(`\\b${mEnt}(\\.00)?\\b`).test(todo)) {
+          return `✅ Monto ${etiqueta} verificado (S/ ${mStr})`;
+        }
+        return `⚠️ Revisar monto ${etiqueta} (esperado S/ ${mStr})`;
+      }
+    } catch (_) {}
+    return '';
+  };
+  
   const [cargando, setCargando] = useState(false);
   const puertaAvisadaRef = useRef({});
   useEffect(() => {
@@ -474,13 +497,15 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         costo_delivery: costoDelivery,
         propina: propinaAplicada,
         total: totalFinal,
-        notas: `${notas.trim()}${comprobanteUrl ? ` | COMPROBANTE: ${comprobanteUrl}` : ''}`.trim()
+                notas: `${notas.trim()}${alertaVerifPago ? ` | ${alertaVerifPago}` : ''}${comprobanteUrl ? ` | COMPROBANTE: ${comprobanteUrl}` : ''}${comprobantePropinaUrl ? ` | COMPROBANTE_PROPINA: ${comprobantePropinaUrl}` : ''}`.trim(),
       }, carrito);
       setCarrito([]);
       setNotas('');
       setComprobanteUrl('');
       setPropina(0);
       setPropinaTexto('');
+            setComprobantePropinaUrl('');
+      setAlertaVerifPago('');
       setFiltroPedCli('Activos');
       if (pedCreado?.id) {
         setDatosCli(prev => ({
@@ -1137,7 +1162,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                           setSubiendoComp(true);
                           try {
                             const url = await subirImagenGaleria();
-                            if (url) { setComprobanteUrl(url); mostrarAviso('Comprobante listo', 'Captura adjuntada al pedido.'); }
+                            if (url) { setComprobanteUrl(url); const chk = await verificarCapturaMonto(url, totalFinal, 'pago'); if (chk) setAlertaVerifPago(chk); mostrarAviso('Comprobante listo', chk || 'Captura adjuntada al pedido.'); }
                           } catch (e) { mostrarAviso('Error', e.message); } finally { setSubiendoComp(false); }
                         }}
                       >
@@ -1146,6 +1171,34 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                         </Text>
                       </TouchableOpacity>
                     </View>
+                              {propinaAplicada > 0 && (
+                  <View style={{ width: '100%', marginTop: 8 }}>
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, textAlign: 'center', marginBottom: 4 }}>
+                      Si pagaste el pedido y la propina en una sola captura, no hace falta subir otra.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.boton, { backgroundColor: comprobantePropinaUrl ? '#16A34A' : '#78350F', borderWidth: 1, borderColor: DORADO, width: '100%', paddingVertical: 10 }]}
+                      disabled={subiendoCompPropina}
+                      onPress={async () => {
+                        setSubiendoCompPropina(true);
+                        try {
+                          const url = await subirImagenGaleria();
+                          if (url) {
+                            setComprobantePropinaUrl(url);
+                            const chk = await verificarCapturaMonto(url, propinaAplicada, 'propina');
+                            if (chk) setAlertaVerifPago(prev => `${prev ? `${prev} | ` : ''}${chk}`);
+                            mostrarAviso('Captura de propina lista', chk || 'Captura de propina adjuntada.');
+                          }
+                        } catch (e) { mostrarAviso('Error', e.message); } finally { setSubiendoCompPropina(false); }
+                      }}
+                    >
+                      <Text style={styles.textoBoton}>
+                        {subiendoCompPropina ? 'SUBIENDO PROPINA...' : comprobantePropinaUrl ? '🎁 CAPTURA DE PROPINA ADJUNTADA ✓' : `🎁 ADJUNTAR CAPTURA DE PROPINA (S/ ${propinaAplicada.toFixed(2)})`}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+  
                   )}
                 </View>
                 <TextInput style={styles.campo} placeholder="Notas adicionales (sin ají, cubiertos, etc.)" placeholderTextColor="#6B7280" value={notas} onChangeText={setNotas} />
