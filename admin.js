@@ -72,6 +72,7 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [modalConfigPersonal, setModalConfigPersonal] = useState(null);
     const [modalFormTrabajador, setModalFormTrabajador] = useState(null);
     const [historialAbierto, setHistorialAbierto] = useState({});
+    const [modalCapturaUrl, setModalCapturaUrl] = useState(null);
   
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
@@ -323,7 +324,22 @@ const [modalInfo, setModalInfo] = useState(null);
           )}
         </View>
       </Modal>
-        
+              <Modal visible={Boolean(modalCapturaUrl)} transparent animationType="fade" onRequestClose={() => setModalCapturaUrl(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center', padding: 14 }}>
+          {modalCapturaUrl && (
+            <View style={{ width: '100%', maxWidth: 420, backgroundColor: TARJETA, borderRadius: 16, borderWidth: 2, borderColor: DORADO, padding: 12 }}>
+              <Image source={{ uri: modalCapturaUrl }} style={{ width: '100%', height: 420, borderRadius: 10, backgroundColor: '#000' }} resizeMode="contain" />
+              <TouchableOpacity
+                style={{ marginTop: 10, backgroundColor: ROJO, borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
+                onPress={() => setModalCapturaUrl(null)}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>✕ CERRAR CAPTURA</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Modal>
+                  
       <View style={styles.tarjeta}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
@@ -518,22 +534,85 @@ const [modalInfo, setModalInfo] = useState(null);
                       </View>
                     )}
                     <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', marginTop: 8 }}>Total: S/ {Number(p.total).toFixed(2)}</Text>
-                                    {(() => {
-                  const urlPago = p.comprobante_url || p.captura_url || p.voucher_url || p.imagen_pago;
-                  if (!urlPago) return null;
-                  return (
-                    <View style={{ marginTop: 8, marginBottom: 4, backgroundColor: '#0B1220', borderWidth: 1, borderColor: '#3B82F6', borderRadius: 10, padding: 8 }}>
-                      <Text style={{ color: '#93C5FD', fontWeight: '800', fontSize: 11, marginBottom: 6 }}>🧾 COMPROBANTE DE PAGO EN LÍNEA:</Text>
-                      <Image source={{ uri: urlPago }} style={{ width: '100%', height: 180, borderRadius: 8, backgroundColor: '#111827' }} resizeMode="contain" />
-                      <TouchableOpacity
-                        style={{ marginTop: 6, backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
-                        onPress={() => Linking.openURL(urlPago)}
-                      >
-                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 ABRIR CAPTURA EN PANTALLA COMPLETA</Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })()}
+                                                      {(() => {
+                    const notasTxt = String(p.notas || '');
+                    const matchProp = notasTxt.match(/COMPROBANTE_PROPINA:\s*(data:image\/[^|\s]+|https?:\/\/[^|\s]+)/i);
+                    const sinPropTxt = notasTxt.replace(/COMPROBANTE_PROPINA:\s*(data:image\/[^|\s]+|https?:\/\/[^|\s]+)/i, '');
+                    const matchMain = sinPropTxt.match(/COMPROBANTE:\s*(data:image\/[^|\s]+|https?:\/\/[^|\s]+)/i);
+                    const urlPago = p.comprobante_url || p.captura_url || p.voucher_url || p.imagen_pago || (matchMain ? matchMain[1] : null);
+                    const urlPropina = matchProp ? matchProp[1] : null;
+                    const propNum = Number(p.propina || 0);
+                    const alertaMonto = notasTxt.includes('⚠️');
+
+                    if (!urlPago && !urlPropina && propNum <= 0) return null;
+                    return (
+                      <View style={{ marginTop: 8, marginBottom: 4, backgroundColor: '#0B1220', borderWidth: 1, borderColor: alertaMonto ? '#EF4444' : '#3B82F6', borderRadius: 12, padding: 10 }}>
+                        {propNum > 0 && (
+                          <View style={{ backgroundColor: '#422006', borderWidth: 1, borderColor: DORADO, borderRadius: 8, padding: 8, marginBottom: 8 }}>
+                            <Text style={{ color: '#FDE047', fontSize: 11, fontWeight: '900' }}>
+                              🎁 PROPINA DECLARADA: S/ {propNum.toFixed(2)} (Total esperado: S/ {Number(p.total || 0).toFixed(2)})
+                            </Text>
+                            {alertaMonto && (
+                              <Text style={{ color: '#FCA5A5', fontSize: 10, fontWeight: '800', marginTop: 2 }}>
+                                ⚠️ El lector automático sugiere verificar el monto en la captura.
+                              </Text>
+                            )}
+                            <TouchableOpacity
+                              style={{ marginTop: 6, backgroundColor: '#7F1D1D', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, alignSelf: 'flex-start' }}
+                              onPress={() => {
+                                setModalConfirm({
+                                  titulo: 'Quitar propina no pagada',
+                                  mensaje: `¿Confirmas quitar la propina de S/ ${propNum.toFixed(2)} del pedido ${p.numero_pedido}? Se restará del total y de la boleta del repartidor.`,
+                                  onConfirm: async () => {
+                                    const nuevoTotal = Math.max(0, Number(p.total || 0) - propNum);
+                                    await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=eq.${p.id}`, {
+                                      method: 'PATCH',
+                                      headers: hdrs,
+                                      body: JSON.stringify({ propina: 0, total: nuevoTotal })
+                                    });
+                                    await recargar();
+                                    mostrarAviso('Propina retirada', `Se descontó S/ ${propNum.toFixed(2)} y el total quedó en S/ ${nuevoTotal.toFixed(2)}.`);
+                                  }
+                                });
+                              }}
+                            >
+                              <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>✕ QUITAR PROPINA SI NO FUE PAGADA</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+
+                        {urlPago && (
+                          <View style={{ marginBottom: urlPropina ? 8 : 0 }}>
+                            <Text style={{ color: '#93C5FD', fontWeight: '900', fontSize: 11, marginBottom: 6 }}>COMPROBANTE DE PAGO PRINCIPAL:</Text>
+                            <TouchableOpacity onPress={() => setModalCapturaUrl(urlPago)}>
+                              <Image source={{ uri: urlPago }} style={{ width: '100%', height: 180, borderRadius: 8, backgroundColor: '#000' }} resizeMode="contain" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{ marginTop: 6, backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
+                              onPress={() => setModalCapturaUrl(urlPago)}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 AMPLIAR CAPTURA DE PAGO</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+
+                        {urlPropina && (
+                          <View>
+                            <Text style={{ color: DORADO, fontWeight: '900', fontSize: 11, marginBottom: 6 }}>🎁 COMPROBANTE DE PROPINA APARTE:</Text>
+                            <TouchableOpacity onPress={() => setModalCapturaUrl(urlPropina)}>
+                              <Image source={{ uri: urlPropina }} style={{ width: '100%', height: 160, borderRadius: 8, backgroundColor: '#000' }} resizeMode="contain" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{ marginTop: 6, backgroundColor: '#78350F', borderWidth: 1, borderColor: DORADO, borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}
+                              onPress={() => setModalCapturaUrl(urlPropina)}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>🔍 AMPLIAR CAPTURA DE PROPINA</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })()}
                   <TouchableOpacity
   style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: DORADO, marginTop: 8 }]}
   onPress={() => {
