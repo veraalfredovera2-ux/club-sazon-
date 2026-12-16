@@ -102,6 +102,52 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
 const [modalInfo, setModalInfo] = useState(null);
   const [sonidoActivo, setSonidoActivo] = useState(true);
   const idsConocidosRef = useRef(null);
+  // === ESTADOS MÓDULO COSTOS Y RECETAS ===
+  const [tabCostos, setTabCostos] = useState('recetas'); // 'insumos' | 'recetas' | 'config'
+  const [listaInsumos, setListaInsumos] = useState([]);
+  const [listaRecetas, setListaRecetas] = useState([]);
+  const [configCostos, setConfigCostos] = useState({ porcentaje_gastos_fijos: 20, porcentaje_ganancia_deseada: 35 });
+
+  // Form nuevo insumo
+  const [insNombre, setInsNombre] = useState('');
+  const [insUnidad, setInsUnidad] = useState('kg'); // 'kg' | 'lt' | 'unidad'
+  const [insCantidad, setInsCantidad] = useState('');
+  const [insPrecio, setInsPrecio] = useState('');
+  const [insMerma, setInsMerma] = useState('0');
+
+  // Form receta plato
+  const [prodSeleccionadoCostos, setProdSeleccionadoCostos] = useState('');
+  const [recInsumoId, setRecInsumoId] = useState('');
+  const [recCantidadUsada, setRecCantidadUsada] = useState('');
+  const [recSoloDelivery, setRecSoloDelivery] = useState(false);
+
+  const cargarDatosCostos = async () => {
+    const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+    try {
+      const [rIns, rRec, rCfg] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/insumos?order=nombre.asc`, { headers: hdrs }).then((r) => r.json()),
+        fetch(`${SUPABASE_URL}/rest/v1/producto_recetas`, { headers: hdrs }).then((r) => r.json()),
+        fetch(`${SUPABASE_URL}/rest/v1/config_costos?id=eq.1`, { headers: hdrs }).then((r) => r.json())
+      ]);
+      if (Array.isArray(rIns)) setListaInsumos(rIns);
+      if (Array.isArray(rRec)) setListaRecetas(rRec);
+      if (Array.isArray(rCfg) && rCfg[0]) setConfigCostos(rCfg[0]);
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    if (sec === 'costos') cargarDatosCostos();
+  }, [sec]);
+
+  // Calcula el costo por 1 gramo, 1 mililitro o 1 unidad (incluyendo merma)
+  const costoUnitarioBase = (ins) => {
+    if (!ins || Number(ins.cantidad_compra) <= 0) return 0;
+    const factorBase = ins.unidad_compra === 'unidad' ? 1 : 1000; // kg->1000g, lt->1000ml
+    const totalUnidades = Number(ins.cantidad_compra) * factorBase;
+    const merma = Math.min(Number(ins.porcentaje_merma || 0), 90) / 100;
+    const unidadesUtiles = totalUnidades * (1 - merma);
+    return unidadesUtiles > 0 ? Number(ins.precio_compra) / unidadesUtiles : 0;
+  };
 
     useEffect(() => {
     cargarTablas();
@@ -256,6 +302,7 @@ const [modalInfo, setModalInfo] = useState(null);
     { id: 'sucursales', tipo: 'sucursales', label: 'Sucursales', badge: sucursalesAdmin.length },
     { id: 'historial', tipo: 'historial', label: 'Historial ventas', badge: 0 },
     { id: 'personal', tipo: 'personal', label: 'Personal / Planilla', badge: personalLista.length },
+    { id: 'costos', tipo: 'costos', label: 'Costos y Recetas', badge: 0 },
     { id: 'salir', tipo: 'salir', label: 'Cerrar sesión', badge: 0 }
   ];
 
@@ -2228,6 +2275,191 @@ const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos -
                 );
               })
             )}
+      {sec === 'costos' && (
+        <View>
+          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
+            {[
+              { id: 'recetas', label: '1. RECETAS' },
+              { id: 'insumos', label: '2. INSUMOS' },
+              { id: 'config', label: '3. GASTOS' }
+            ].map((t) => (
+              <TouchableOpacity
+                key={t.id}
+                onPress={() => setTabCostos(t.id)}
+                style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: tabCostos === t.id ? ROJO : TARJETA, borderWidth: 1, borderColor: tabCostos === t.id ? DORADO : BORDE, alignItems: 'center' }}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 10 }}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {tabCostos === 'insumos' && (
+            <View>
+              <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 8 }}>REGISTRAR COMPRA / INSUMO</Text>
+                <TextInput style={styles.campo} placeholder="Nombre (ej. Pollo, Arroz, Envase)" placeholderTextColor="#6B7280" value={insNombre} onChangeText={setInsNombre} />
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                  {['kg', 'lt', 'unidad'].map((u) => (
+                    <TouchableOpacity key={u} onPress={() => setInsUnidad(u)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: insUnidad === u ? ROJO : '#1F2937', alignItems: 'center' }}>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{u.toUpperCase()}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput style={styles.campo} keyboardType="numeric" placeholder={`Cantidad comprada (${insUnidad})`} placeholderTextColor="#6B7280" value={insCantidad} onChangeText={setInsCantidad} />
+                <TextInput style={styles.campo} keyboardType="numeric" placeholder="Precio pagado S/" placeholderTextColor="#6B7280" value={insPrecio} onChangeText={setInsPrecio} />
+                <TextInput style={styles.campo} keyboardType="numeric" placeholder="% Merma / desperdicio (opcional)" placeholderTextColor="#6B7280" value={insMerma} onChangeText={setInsMerma} />
+                <TouchableOpacity
+                  style={styles.boton}
+                  onPress={async () => {
+                    if (!insNombre || !insCantidad || !insPrecio) return mostrarAviso('Aviso', 'Completa nombre, cantidad y precio.');
+                    await fetch(`${SUPABASE_URL}/rest/v1/insumos`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                      body: JSON.stringify({ nombre: insNombre.trim(), unidad_compra: insUnidad, cantidad_compra: Number(insCantidad), precio_compra: Number(insPrecio), porcentaje_merma: Number(insMerma || 0) })
+                    });
+                    setInsNombre(''); setInsCantidad(''); setInsPrecio(''); setInsMerma('0');
+                    cargarDatosCostos();
+                    mostrarAviso('Guardado', 'Insumo registrado.');
+                  }}
+                >
+                  <Text style={styles.textoBoton}>GUARDAR INSUMO</Text>
+                </TouchableOpacity>
+              </View>
+
+              {listaInsumos.map((ins) => {
+                const cBase = costoUnitarioBase(ins);
+                const suf = ins.unidad_compra === 'kg' ? 'g' : ins.unidad_compra === 'lt' ? 'ml' : 'unid';
+                return (
+                  <View key={ins.id} style={[styles.tarjetaPedido, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{ins.nombre}</Text>
+                      <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{ins.cantidad_compra} {ins.unidad_compra} a S/ {Number(ins.precio_compra).toFixed(2)} (Merma {ins.porcentaje_merma || 0}%)</Text>
+                      <Text style={{ color: DORADO, fontSize: 11, fontWeight: '800' }}>Real: S/ {cBase.toFixed(4)} / 1 {suf}</Text>
+                    </View>
+                    <TouchableOpacity onPress={async () => { await fetch(`${SUPABASE_URL}/rest/v1/insumos?id=eq.${ins.id}`, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }); cargarDatosCostos(); }} style={{ backgroundColor: '#7F1D1D', padding: 8, borderRadius: 8 }}>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>X</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+          {tabCostos === 'recetas' && (() => {
+            const listaProductos = Array.isArray(catalogo) ? catalogo : [];
+            const prodActual = listaProductos.find((p) => String(p.id) === String(prodSeleccionadoCostos));
+            const ingredientesPlato = listaRecetas.filter((r) => String(r.producto_id) === String(prodSeleccionadoCostos));
+            let cSalon = 0, cDelivery = 0;
+            ingredientesPlato.forEach((it) => {
+              const ins = listaInsumos.find((i) => String(i.id) === String(it.insumo_id));
+              const sub = costoUnitarioBase(ins) * Number(it.cantidad_usada || 0);
+              if (it.solo_delivery) cDelivery += sub; else cSalon += sub;
+            });
+            const pctG = Number(configCostos.porcentaje_gastos_fijos || 0) / 100;
+            const pctM = Number(configCostos.porcentaje_ganancia_deseada || 0) / 100;
+            const costoTotal = (cSalon + cDelivery) * (1 + pctG);
+            const precioRec = pctM < 0.9 ? costoTotal / (1 - pctM) : costoTotal * 1.5;
+            const precioAct = Number(prodActual?.precio || 0);
+            const ganancia = precioAct - costoTotal;
+            const margen = precioAct > 0 ? (ganancia / precioAct) * 100 : 0;
+
+            return (
+              <View>
+                <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13, marginBottom: 8 }}>1. ELIGE UN PLATO</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {listaProductos.map((prod) => (
+                        <TouchableOpacity key={prod.id} onPress={() => setProdSeleccionadoCostos(String(prod.id))} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: String(prodSeleccionadoCostos) === String(prod.id) ? ROJO : '#1F2937', borderWidth: 1, borderColor: DORADO }}>
+                          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{prod.nombre}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </ScrollView>
+                </View>
+
+                {prodActual && (
+                  <View style={styles.tarjetaPedido}>
+                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13, marginBottom: 8 }}>2. INSUMOS DE: {prodActual.nombre.toUpperCase()}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {listaInsumos.map((ins) => (
+                          <TouchableOpacity key={ins.id} onPress={() => setRecInsumoId(String(ins.id))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: String(recInsumoId) === String(ins.id) ? '#16A34A' : '#1F2937' }}>
+                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>{ins.nombre} ({ins.unidad_compra === 'kg' ? 'g' : ins.unidad_compra === 'lt' ? 'ml' : 'unid'})</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </ScrollView>
+                    <TextInput style={styles.campo} keyboardType="numeric" placeholder="Cantidad usada (g, ml o unid)" placeholderTextColor="#6B7280" value={recCantidadUsada} onChangeText={setRecCantidadUsada} />
+                    <TouchableOpacity onPress={() => setRecSoloDelivery(!recSoloDelivery)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+                      <View style={{ width: 18, height: 18, borderRadius: 4, backgroundColor: recSoloDelivery ? DORADO : '#374151', marginRight: 8 }} />
+                      <Text style={{ color: '#D1D5DB', fontSize: 12 }}>Solo Delivery / Llevar (envase, bolsa)</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.boton}
+                      onPress={async () => {
+                        if (!recInsumoId || !recCantidadUsada) return mostrarAviso('Aviso', 'Elige insumo y cantidad.');
+                        await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                          body: JSON.stringify({ producto_id: prodActual.id, insumo_id: recInsumoId, cantidad_usada: Number(recCantidadUsada), solo_delivery: recSoloDelivery })
+                        });
+                        setRecCantidadUsada(''); setRecSoloDelivery(false); cargarDatosCostos();
+                      }}
+                    >
+                      <Text style={styles.textoBoton}>+ AÑADIR A RECETA</Text>
+                    </TouchableOpacity>
+
+                    {ingredientesPlato.map((it) => {
+                      const ins = listaInsumos.find((i) => String(i.id) === String(it.insumo_id));
+                      return (
+                        <View key={it.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#1F2937' }}>
+                          <Text style={{ color: '#E5E7EB', fontSize: 12 }}>• {ins?.nombre} ({it.cantidad_usada}) {it.solo_delivery ? '[Deliv]' : ''}</Text>
+                          <TouchableOpacity onPress={async () => { await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas?id=eq.${it.id}`, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }); cargarDatosCostos(); }}>
+                            <Text style={{ color: '#FCA5A5', fontWeight: '900' }}>✕</Text>
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+
+                    <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: '#111827', borderWidth: 1, borderColor: ganancia > 0 ? '#16A34A' : ROJO }}>
+                      <Text style={{ color: '#D1D5DB', fontSize: 12 }}>Comida: S/ {cSalon.toFixed(2)} | Empaque: S/ {cDelivery.toFixed(2)}</Text>
+                      <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', marginTop: 4 }}>COSTO TOTAL REAL: S/ {costoTotal.toFixed(2)}</Text>
+                      <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900' }}>PRECIO SUGERIDO ({configCostos.porcentaje_ganancia_deseada}%): S/ {precioRec.toFixed(2)}</Text>
+                      <Text style={{ color: ganancia > 0 ? '#4ADE80' : '#FCA5A5', fontWeight: '900', fontSize: 13, marginTop: 6 }}>
+                        Carta: S/ {precioAct.toFixed(2)} → {ganancia > 0 ? `✅ GANAS S/ ${ganancia.toFixed(2)} (${margen.toFixed(0)}%)` : `🚨 PIERDES S/ ${Math.abs(ganancia).toFixed(2)}`}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })()}
+
+          {tabCostos === 'config' && (
+            <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+              <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 8 }}>GASTOS FIJOS Y MARGEN</Text>
+              <Text style={{ color: '#9CA3AF', fontSize: 11 }}>% GASTOS FIJOS (Luz, gas, alquiler, sueldos)</Text>
+              <TextInput style={styles.campo} keyboardType="numeric" value={String(configCostos.porcentaje_gastos_fijos)} onChangeText={(v) => setConfigCostos({ ...configCostos, porcentaje_gastos_fijos: v })} />
+              <Text style={{ color: '#9CA3AF', fontSize: 11 }}>% GANANCIA LIMPIA DESEADA</Text>
+              <TextInput style={styles.campo} keyboardType="numeric" value={String(configCostos.porcentaje_ganancia_deseada)} onChangeText={(v) => setConfigCostos({ ...configCostos, porcentaje_ganancia_deseada: v })} />
+              <TouchableOpacity
+                style={styles.boton}
+                onPress={async () => {
+                  await fetch(`${SUPABASE_URL}/rest/v1/config_costos?id=eq.1`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                    body: JSON.stringify({ porcentaje_gastos_fijos: Number(configCostos.porcentaje_gastos_fijos || 0), porcentaje_ganancia_deseada: Number(configCostos.porcentaje_ganancia_deseada || 0) })
+                  });
+                  mostrarAviso('Guardado', 'Porcentajes actualizados.');
+                }}
+              >
+                <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+
             <Modal visible={Boolean(modalMovPersonal)} transparent animationType="fade" onRequestClose={() => setModalMovPersonal(null)}>
               <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', padding: 18 }}>
                 {modalMovPersonal && (
