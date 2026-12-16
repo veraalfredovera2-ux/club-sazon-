@@ -1028,6 +1028,30 @@ const [modalInfo, setModalInfo] = useState(null);
       })()}
                             {sec === 'riders' && (
         <View>
+                  {/* INTERRUPTOR COMISIONES DELIVERY */}
+          <View style={[styles.tarjetaPedido, { borderColor: comisionesActivas ? '#16A34A' : ROJO, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>COMISIONES DELIVERY (RIDERS)</Text>
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>
+                {comisionesActivas ? 'ACTIVO: Ganan envío + propinas' : 'APAGADO: Solo reciben propinas'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              disabled={cargandoSwitchCom}
+              onPress={toggleComisionesDelivery}
+              style={{
+                backgroundColor: comisionesActivas ? '#16A34A' : '#374151',
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: 12
+              }}
+            >
+              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>
+                {cargandoSwitchCom ? '...' : comisionesActivas ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.tarjetaPedido}>
             <Text style={styles.nombreProducto}>REGISTRAR NUEVO MOTORIZADO</Text>
             <TextInput style={styles.campo} placeholder="Nombre completo" placeholderTextColor="#6B7280" value={nuevoRider.nombre_completo} onChangeText={v => setNuevoRider({ ...nuevoRider, nombre_completo: v })} />
@@ -1644,6 +1668,176 @@ const [modalInfo, setModalInfo] = useState(null);
           });
           return (
             <View>
+                    {/* BOTÓN DESPLEGABLE CIERRE DE CAJA */}
+        <TouchableOpacity
+          onPress={() => setVistaHistorial(vistaHistorial === 'cierre' ? 'ventas' : 'cierre')}
+          style={{
+            backgroundColor: vistaHistorial === 'cierre' ? ROJO : TARJETA,
+            borderWidth: 1,
+            borderColor: DORADO,
+            paddingVertical: 12,
+            borderRadius: 12,
+            alignItems: 'center',
+            marginBottom: 12
+          }}
+        >
+          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>
+            {vistaHistorial === 'cierre' ? '▲ OCULTAR CIERRE DE CAJA' : '📊 ABRIR CIERRE DE CAJA DIARIO'}
+          </Text>
+        </TouchableOpacity>
+
+        {vistaHistorial === 'cierre' && (() => {
+          const pedidosDiaSuc = (pedidos || []).filter((p) => {
+            if (p.estado === 'Cancelado') return false;
+            if (String(p.sucursal_id ?? '1') !== String(sucursalCierre)) return false;
+            const fPeru = new Date(new Date(p.creado_en).getTime() - 5 * 3600 * 1000).toISOString().split('T')[0];
+            return fPeru === fechaCierre;
+          });
+
+          let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
+          pedidosDiaSuc.forEach((p) => {
+            const tot = Number(p.total || 0);
+            const prop = Number(p.propina || 0);
+            const met = (p.metodo_pago || '').toLowerCase();
+            if (met.includes('efectivo')) vEfectivo += tot;
+            else if (met.includes('yape') || met.includes('plin')) { vYapePlin += tot; vPropinasDig += prop; }
+            else { vTarjeta += tot; vPropinasDig += prop; }
+          });
+
+          const adelantosEf = (movsPersonal || [])
+            .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').toUpperCase() === 'ADELANTO')
+            .reduce((acc, m) => acc + Number(m.monto || 0), 0);
+
+          const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
+          const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
+
+          const guardarCierre = async () => {
+            if (!sucursalCierre) return mostrarAviso('Aviso', 'Selecciona una sucursal.');
+            if (efectivoContado === '') return mostrarAviso('Aviso', 'Ingresa el efectivo real contado.');
+            setGuardandoCierre(true);
+            try {
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/cierres_caja`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                body: JSON.stringify({
+                  sucursal_id: Number(sucursalCierre),
+                  fecha: fechaCierre,
+                  monto_inicial: Number(montoInicial || 0),
+                  ventas_efectivo: vEfectivo,
+                  ventas_yape_plin: vYapePlin,
+                  ventas_tarjeta: vTarjeta,
+                  adelantos_efectivo: adelantosEf,
+                  efectivo_esperado: esperado,
+                  efectivo_real_contado: Number(efectivoContado),
+                  diferencia,
+                  estado: 'cerrada',
+                  observaciones: observacionesCierre
+                })
+              });
+              if (r.ok) {
+                mostrarAviso('Caja Cerrada', 'El cierre diario se registró correctamente.');
+                setCierreGuardadoHoy({ ok: true });
+              } else {
+                mostrarAviso('Error', 'No se pudo guardar el cierre.');
+              }
+            } catch (e) {
+              mostrarAviso('Error', e.message);
+            }
+            setGuardandoCierre(false);
+          };
+
+          return (
+            <View style={[styles.tarjetaPedido, { borderColor: DORADO, marginBottom: 14 }]}>
+              <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 10 }}>ARQUEO DIARIO POR SUCURSAL</Text>
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {(sucursalesAdmin || []).map((s) => {
+                  const act = String(sucursalCierre) === String(s.id);
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      onPress={() => setSucursalCierre(String(s.id))}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: act ? ROJO : '#1F2937', borderWidth: 1, borderColor: act ? DORADO : BORDE }}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>{s.nombre}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                style={styles.campo}
+                value={fechaCierre}
+                onChangeText={setFechaCierre}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#6B7280"
+              />
+
+              <View style={{ backgroundColor: '#111827', padding: 12, borderRadius: 10, marginBottom: 10 }}>
+                <Text style={{ color: '#FFF', fontSize: 13, marginBottom: 4 }}>💵 Ventas Efectivo: <Text style={{ color: '#4ADE80', fontWeight: '900' }}>S/ {vEfectivo.toFixed(2)}</Text></Text>
+                <Text style={{ color: '#FFF', fontSize: 13, marginBottom: 4 }}>📱 Yape / Plin: <Text style={{ fontWeight: '900' }}>S/ {vYapePlin.toFixed(2)}</Text></Text>
+                <Text style={{ color: '#FFF', fontSize: 13, marginBottom: 4 }}>💳 Tarjeta / Otros: <Text style={{ fontWeight: '900' }}>S/ {vTarjeta.toFixed(2)}</Text></Text>
+                <Text style={{ color: DORADO, fontSize: 12, marginTop: 4 }}>🪙 Propinas digitales riders (aparte): S/ {vPropinasDig.toFixed(2)}</Text>
+              </View>
+
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>FONDO INICIAL DE CAJA (S/)</Text>
+              <TextInput
+                style={styles.campo}
+                keyboardType="numeric"
+                editable={!cierreGuardadoHoy}
+                value={montoInicial}
+                onChangeText={setMontoInicial}
+              />
+
+              <Text style={{ color: '#FCA5A5', fontSize: 13, fontWeight: '900', marginBottom: 8 }}>
+                (-) Adelantos personal en efectivo: - S/ {adelantosEf.toFixed(2)}
+              </Text>
+
+              <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900', marginBottom: 10 }}>
+                EFECTIVO ESPERADO EN CAJÓN: S/ {esperado.toFixed(2)}
+              </Text>
+
+              <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>EFECTIVO REAL CONTADO (S/)</Text>
+              <TextInput
+                style={[styles.campo, { borderColor: DORADO }]}
+                keyboardType="numeric"
+                placeholder="0.00"
+                placeholderTextColor="#6B7280"
+                editable={!cierreGuardadoHoy}
+                value={efectivoContado}
+                onChangeText={setEfectivoContado}
+              />
+
+              {efectivoContado !== '' && (
+                <View style={{ padding: 10, borderRadius: 10, backgroundColor: diferencia === 0 ? '#052E16' : '#450A0A', marginBottom: 10 }}>
+                  <Text style={{ color: diferencia === 0 ? '#4ADE80' : '#FCA5A5', fontWeight: '900', textAlign: 'center', fontSize: 12 }}>
+                    {diferencia === 0 ? '✅ CAJA CUADRADA PERFECTA (S/ 0.00)' : diferencia > 0 ? `⚠️ SOBRANTE: + S/ ${diferencia.toFixed(2)}` : `🚨 FALTANTE: - S/ ${Math.abs(diferencia).toFixed(2)}`}
+                  </Text>
+                </View>
+              )}
+
+              <TextInput
+                style={styles.campo}
+                placeholder="Observaciones del cierre (opcional)"
+                placeholderTextColor="#6B7280"
+                editable={!cierreGuardadoHoy}
+                value={observacionesCierre}
+                onChangeText={setObservacionesCierre}
+              />
+
+              {cierreGuardadoHoy ? (
+                <View style={{ padding: 12, borderRadius: 10, backgroundColor: '#1F2937', alignItems: 'center' }}>
+                  <Text style={{ color: '#9CA3AF', fontWeight: '900', fontSize: 12 }}>🔒 CAJA CERRADA PARA ESTA FECHA</Text>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.boton} disabled={guardandoCierre} onPress={guardarCierre}>
+                  <Text style={styles.textoBoton}>{guardandoCierre ? 'GUARDANDO...' : 'CONFIRMAR Y CERRAR CAJA'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })()}
+
               {sucursalesAdmin.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
