@@ -448,7 +448,7 @@ const [modalInfo, setModalInfo] = useState(null);
         </View>
       )}
       {sec === 'costos' && (
-        <View>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140 }}>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
             {[
               { id: 'recetas', label: '1. RECETAS' },
@@ -629,7 +629,7 @@ const [modalInfo, setModalInfo] = useState(null);
               </TouchableOpacity>
             </View>
           )}
-        </View>
+        </ScrollView>
       )}
 
                   {sec === 'pedidos' && (() => {
