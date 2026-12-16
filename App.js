@@ -143,6 +143,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
   const [tipoEntrega, setTipoEntrega] = useState('DELIVERY');
   const [metodoPago, setMetodoPago] = useState('Yape');
     const [propina, setPropina] = useState(0);
+    const [propinaTexto, setPropinaTexto] = useState('');
   const [distrito, setDistrito] = useState('');
   const [direccion, setDireccion] = useState('');
   const [gpsCliente, setGpsCliente] = useState(null);
@@ -479,6 +480,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       setNotas('');
       setComprobanteUrl('');
       setPropina(0);
+      setPropinaTexto('');
       setFiltroPedCli('Activos');
       if (pedCreado?.id) {
         setDatosCli(prev => ({
@@ -1082,7 +1084,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                       <TouchableOpacity
                         key={mp.id}
                         style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#22222C', gap: 12 }}
-                        onPress={() => { setMetodoPago(mp.id); if (mp.id === 'Efectivo') setPropina(0); }}
+                        onPress={() => { setMetodoPago(mp.id); if (mp.id === 'Efectivo') { setPropina(0); setPropinaTexto(''); } }}
                       >
                         <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: sel ? ROJO : '#6B7280', alignItems: 'center', justifyContent: 'center' }}>
                           {sel && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ROJO }} />}
@@ -1097,21 +1099,28 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                 {tipoEntrega === 'DELIVERY' && (metodoPago === 'Yape' || metodoPago === 'Plin') && (
                   <View style={{ width: '100%', backgroundColor: '#0B0B10', borderWidth: 1, borderColor: DORADO, borderRadius: 12, padding: 10, marginTop: 10 }}>
                     <Text style={{ color: DORADO, fontSize: 11, fontWeight: '900', marginBottom: 6 }}>🎁 ¿DESEAS DEJAR PROPINA AL REPARTIDOR? (100% PARA ÉL)</Text>
-                    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-                      {[0, 2, 5, 10].map(val => (
-                        <TouchableOpacity key={val} onPress={() => setPropina(val)} style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: 'center', backgroundColor: Number(propina) === val ? ROJO : TARJETA, borderWidth: 1, borderColor: Number(propina) === val ? DORADO : BORDE }}>
-                          <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{val === 0 ? 'No' : `S/ ${val}`}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                    <TextInput
-                      style={[styles.campo, { marginBottom: 0, paddingVertical: 6, fontSize: 12 }]}
-                      placeholder="Otro monto de propina en S/ (opcional)"
-                      placeholderTextColor="#6B7280"
-                      keyboardType="numeric"
-                      value={propina > 0 ? String(propina) : ''}
-                      onChangeText={v => setPropina(Math.max(0, Number(String(v).replace(/[^0-9.]/g, '')) || 0))}
-                    />
+                                    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+                  {[0, 2, 5, 10].map(val => (
+                    <TouchableOpacity key={val} onPress={() => { setPropina(val); setPropinaTexto(val > 0 ? String(val) : ''); }} style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: 'center', backgroundColor: Number(propina) === val ? ROJO : TARJETA, borderWidth: 1, borderColor: Number(propina) === val ? DORADO : BORDE }}>
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{val === 0 ? 'No' : `S/ ${val}`}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={[styles.campo, { marginBottom: 0, paddingVertical: 6, fontSize: 12 }]}
+                  placeholder="Otro monto de propina en S/ (ej. 1.50)"
+                  placeholderTextColor="#6B7280"
+                  keyboardType="decimal-pad"
+                  value={propinaTexto}
+                  onChangeText={v => {
+                    const limpio = String(v).replace(',', '.').replace(/[^0-9.]/g, '');
+                    const partes = limpio.split('.');
+                    const formateado = partes.length > 2 ? `${partes[0]}.${partes.slice(1).join('')}` : limpio;
+                    setPropinaTexto(formateado);
+                    setPropina(Math.max(0, Number(formateado) || 0));
+                  }}
+                />
+
                   </View>
                 )}
 
