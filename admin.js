@@ -71,6 +71,7 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [modalMovPersonal, setModalMovPersonal] = useState(null);
   const [modalConfigPersonal, setModalConfigPersonal] = useState(null);
     const [modalFormTrabajador, setModalFormTrabajador] = useState(null);
+    const [historialAbierto, setHistorialAbierto] = useState({});
   
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
@@ -1727,15 +1728,21 @@ const [modalInfo, setModalInfo] = useState(null);
           });
         };
 
-        const liquidarPeriodo = (trabajador, netoPagar) => {
+                const liquidarPeriodo = (trabajador, netoPagar, resumenDetalle = '') => {
           setModalConfirm({
             titulo: 'Liquidar periodo',
-            mensaje: `¿Confirmas el pago neto de ${MONEDA_SIMBOLO} ${netoPagar.toFixed(2)} a ${trabajador.nombre_completo} y cerrar su periodo actual?`,
+            mensaje: `¿Confirmas el pago neto de ${MONEDA_SIMBOLO} ${netoPagar.toFixed(2)} a ${trabajador.nombre_completo}, liquidando sus adelantos y efectivo en caja pendiente?`,
             onConfirm: async () => {
+              const fechaHoy = new Date().toISOString().slice(0, 10);
               await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal?trabajador_id=eq.${trabajador.id}&liquidado=eq.false`, {
                 method: 'PATCH',
                 headers: hdrs,
                 body: JSON.stringify({ liquidado: true })
+              });
+              await fetch(`${SUPABASE_URL}/rest/v1/pedidos?rider_id=eq.${trabajador.id}&estado=eq.Completado&metodo_pago=eq.Efectivo&estado_rider=neq.Liquidado%20en%20caja`, {
+                method: 'PATCH',
+                headers: hdrs,
+                body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
               });
               await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
                 method: 'POST',
@@ -1745,15 +1752,18 @@ const [modalInfo, setModalInfo] = useState(null);
                   sucursal_id: Number(trabajador.sucursal_id || 1),
                   tipo: 'PAGO_SUELDO',
                   monto: netoPagar,
-                  nota: 'Liquidación de periodo',
+                  fecha: fechaHoy,
+                  nota: resumenDetalle || 'Liquidación de periodo',
                   liquidado: true
                 })
               });
               await cargarTablas();
-              mostrarAviso('Periodo liquidado', `Pago registrado para ${trabajador.nombre_completo}.`);
+              if (recargar) await recargar();
+              mostrarAviso('Periodo liquidado', `Pago y caja liquidados para ${trabajador.nombre_completo}.`);
             }
           });
         };
+
               return (
           <View>
             <TouchableOpacity
@@ -1856,18 +1866,18 @@ const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos -
                       <TouchableOpacity onPress={() => setModalMovPersonal({ trabajador: emp, tipo: 'DIA_LIBRE', monto: '0', nota: 'Día libre tomado', fecha: new Date().toISOString().slice(0, 10) })} style={{ flex: 1, minWidth: '30%', backgroundColor: '#1E3A8A', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}>
                         <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>+ DÍA LIBRE / FALTA</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => liquidarPeriodo(emp, netoPagar)} style={{ width: '100%', backgroundColor: '#16A34A', paddingVertical: 9, borderRadius: 8, alignItems: 'center', marginTop: 2 }}>
+                      <TouchableOpacity onPress={() => liquidarPeriodo(emp, netoPagar, `Base ${MONEDA_SIMBOLO}${sueldoBase.toFixed(2)} | Adelantos -${MONEDA_SIMBOLO}${totalAdelantos.toFixed(2)} | Caja -${MONEDA_SIMBOLO}${efectivoCaja.toFixed(2)} | Bonos +${MONEDA_SIMBOLO}${totalBonosFeriados.toFixed(2)}`)} style={{ width: '100%', backgroundColor: '#16A34A', paddingVertical: 9, borderRadius: 8, alignItems: 'center', marginTop: 2 }}>
                         <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>LIQUIDAR Y PAGAR PERIODO ({MONEDA_SIMBOLO} {netoPagar.toFixed(2)})</Text>
                       </TouchableOpacity>
                     </View>
 
-                    {movsTodos.length > 0 && (
-                      <View style={{ backgroundColor: '#0B0B10', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: BORDE }}>
-                        <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '900', marginBottom: 4 }}>MOVIMIENTOS RECIENTES:</Text>
-                        {movsTodos.map(m => (
+                                        {movsActivos.length > 0 && (
+                      <View style={{ backgroundColor: '#0B0B10', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: BORDE, marginBottom: 6 }}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '900', marginBottom: 4 }}>MOVIMIENTOS DEL PERIODO ACTUAL:</Text>
+                        {movsActivos.map(m => (
                           <View key={m.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, borderBottomWidth: 0.5, borderBottomColor: '#1F2937' }}>
-                            <Text style={{ color: m.liquidado ? '#6B7280' : '#E5E7EB', fontSize: 11, flex: 1 }}>
-                              {m.fecha} • {m.tipo.replace('_', ' ')} {m.nota ? `(${m.nota})` : ''} {m.liquidado ? '[Pagado]' : ''}
+                            <Text style={{ color: '#E5E7EB', fontSize: 11, flex: 1 }}>
+                              {m.fecha} • {m.tipo.replace('_', ' ')} {m.nota ? `(${m.nota})` : ''}
                             </Text>
                             {Number(m.monto || 0) > 0 && (
                               <Text style={{ color: ['ADELANTO', 'DESCUENTO', 'FALTA'].includes(m.tipo) ? '#EF4444' : '#22C55E', fontSize: 11, fontWeight: '900', marginRight: 8 }}>
@@ -1881,6 +1891,52 @@ const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos -
                         ))}
                       </View>
                     )}
+                    {(() => {
+                      const pagosCerrados = movsPersonal.filter(m => m.trabajador_id === emp.id && m.tipo === 'PAGO_SUELDO');
+                      if (pagosCerrados.length === 0) return null;
+                      const abiertoEmp = Boolean(historialAbierto[emp.id]);
+                      return (
+                        <View style={{ backgroundColor: '#0B0B10', borderRadius: 8, borderWidth: 1, borderColor: BORDE, overflow: 'hidden' }}>
+                          <TouchableOpacity
+                            onPress={() => setHistorialAbierto(prev => ({ ...prev, [emp.id]: !prev[emp.id] }))}
+                            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 9, backgroundColor: '#111827' }}
+                          >
+                            <Text style={{ color: DORADO, fontSize: 11, fontWeight: '900' }}>📂 HISTORIAL DE PAGOS POR FECHA ({pagosCerrados.length})</Text>
+                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{abiertoEmp ? '▲' : '▼'}</Text>
+                          </TouchableOpacity>
+                          {abiertoEmp && (
+                            <View style={{ padding: 8 }}>
+                              {pagosCerrados.map(pago => {
+                                const keyFecha = `${emp.id}_${pago.id}`;
+                                const verDetalle = Boolean(historialAbierto[keyFecha]);
+                                return (
+                                  <View key={pago.id} style={{ borderBottomWidth: 0.5, borderBottomColor: '#1F2937', paddingVertical: 5 }}>
+                                    <TouchableOpacity
+                                      onPress={() => setHistorialAbierto(prev => ({ ...prev, [keyFecha]: !prev[keyFecha] }))}
+                                      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                                    >
+                                      <Text style={{ color: '#E5E7EB', fontSize: 11, fontWeight: '800' }}>📅 {pago.fecha} {verDetalle ? '▾' : '▸'}</Text>
+                                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '900' }}>{MONEDA_SIMBOLO} {Number(pago.monto || 0).toFixed(2)}</Text>
+                                        <TouchableOpacity onPress={() => eliminarMovimiento(pago.id)} style={{ paddingHorizontal: 5, paddingVertical: 1, backgroundColor: '#1F2937', borderRadius: 4 }}>
+                                          <Text style={{ color: '#EF4444', fontSize: 9, fontWeight: '900' }}>✕</Text>
+                                        </TouchableOpacity>
+                                      </View>
+                                    </TouchableOpacity>
+                                    {verDetalle && (
+                                      <Text style={{ color: '#9CA3AF', fontSize: 10, marginTop: 4, paddingLeft: 6 }}>
+                                        Detalle: {pago.nota || 'Liquidación de periodo'}
+                                      </Text>
+                                    )}
+                                  </View>
+                                );
+                              })}
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })()}
+
                   </View>
                 );
               })
