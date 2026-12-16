@@ -1170,7 +1170,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                           {subiendoComp ? 'SUBIENDO CAPTURA...' : comprobanteUrl ? '✅ CAPTURA DE PAGO ADJUNTADA' : `📎 ADJUNTAR CAPTURA DE PAGO ${metodoPago.toUpperCase()}`}
                         </Text>
                       </TouchableOpacity>
-                    </View>
+              
                               {propinaAplicada > 0 && (
                   <View style={{ width: '100%', marginTop: 8 }}>
                     <Text style={{ color: '#9CA3AF', fontSize: 10, textAlign: 'center', marginBottom: 4 }}>
@@ -1198,7 +1198,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                     </TouchableOpacity>
                   </View>
                 )}
-  
+                  </View>
                   )}
                 </View>
                 <TextInput style={styles.campo} placeholder="Notas adicionales (sin ají, cubiertos, etc.)" placeholderTextColor="#6B7280" value={notas} onChangeText={setNotas} />
