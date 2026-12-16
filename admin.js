@@ -1015,65 +1015,74 @@ const [modalInfo, setModalInfo] = useState(null);
                     </Text>
                   </View>
 
-                  {pedidosEfectivoRider.length === 0 ? (
-                    <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>
-                  ) : (
-                    pedidosEfectivoRider.map(p => {
-                      const yaEntregado = p.estado_rider === 'Liquidado en caja';
+                                      {(() => {
+                      const pendientesEf = pedidosEfectivoRider.filter(p => p.estado_rider !== 'Liquidado en caja');
+                      const entregadosEf = pedidosEfectivoRider.filter(p => p.estado_rider === 'Liquidado en caja');
+                      if (pedidosEfectivoRider.length === 0) {
+                        return <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Sin cobros en efectivo registrados.</Text>;
+                      }
+                      const keyEf = `ef_${r.id}`;
+                      const abiertoEf = Boolean(historialAbierto[keyEf]);
                       return (
-                        <View
-                          key={p.id}
-                          style={{
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            paddingVertical: 6,
-                            borderTopWidth: 1,
-                            borderTopColor: '#1F2937'
-                          }}
-                        >
-                          <View style={{ flex: 1, paddingRight: 8 }}>
-                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                              {p.numero_pedido} · S/ {Number(p.total || 0).toFixed(2)}
-                            </Text>
-                            <Text style={{ color: yaEntregado ? '#22C55E' : '#FACC15', fontSize: 10, fontWeight: '800' }}>
-                              {yaEntregado ? '✅ Efectivo entregado' : '⏳ Pendiente en mano'}
-                            </Text>
-                          </View>
+                        <View>
+                          {pendientesEf.map(p => (
+                            <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#1F2937' }}>
+                              <View style={{ flex: 1, paddingRight: 8 }}>
+                                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{p.numero_pedido} • S/ {Number(p.total || 0).toFixed(2)}</Text>
+                                <Text style={{ color: '#EF4444', fontSize: 10, fontWeight: '700' }}>⏳ Pendiente en mano</Text>
+                              </View>
+                              <TouchableOpacity
+                                style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                                onPress={async () => {
+                                  try {
+                                    const res = await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=eq.${p.id}`, {
+                                      method: 'PATCH',
+                                      headers: {
+                                        'Content-Type': 'application/json',
+                                        apikey: SUPABASE_KEY,
+                                        Authorization: `Bearer ${SUPABASE_KEY}`,
+                                        Prefer: 'return=minimal'
+                                      },
+                                      body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
+                                    });
+                                    if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Error'); }
+                                    await recargar();
+                                    await cargarTablas();
+                                    mostrarAviso('Efectivo descontado', `Se marcó ${p.numero_pedido} (S/ ${Number(p.total || 0).toFixed(2)}) como entregado.`);
+                                  } catch (e) {
+                                    mostrarAviso('Error', e.message);
+                                  }
+                                }}
+                              >
+                                <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✓ Efectivo entregado</Text>
+                              </TouchableOpacity>
+                            </View>
+                          ))}
 
-                          {!yaEntregado && (
-                            <TouchableOpacity
-                              style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
-                              onPress={async () => {
-                                try {
-                                      const res = await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=eq.${p.id}`, {
-                                    method: 'PATCH',
-                                    headers: {
-                                      'Content-Type': 'application/json',
-                                      apikey: SUPABASE_KEY,
-                                      Authorization: `Bearer ${SUPABASE_KEY}`,
-                                      Prefer: 'return=minimal'
-                                    },
-                                    body: JSON.stringify({ estado_rider: 'Liquidado en caja' })
-                                  });
-                                  
-                                  if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Error'); }
-                                    
-                                  await recargar();
-                                  await cargarTablas();
-                                  mostrarAviso('Efectivo descontado', `Se marcó ${p.numero_pedido} (S/ ${Number(p.total || 0).toFixed(2)}) como efectivo entregado.`);
-                                } catch (e) {
-                                  mostrarAviso('Error', e.message);
-                                }
-                              }}
-                            >
-                              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>✅ Efectivo entregado</Text>
-                            </TouchableOpacity>
+                          {entregadosEf.length > 0 && (
+                            <View style={{ marginTop: 6, backgroundColor: '#111827', borderRadius: 8, borderWidth: 1, borderColor: BORDE, overflow: 'hidden' }}>
+                              <TouchableOpacity
+                                onPress={() => setHistorialAbierto(prev => ({ ...prev, [keyEf]: !prev[keyEf] }))}
+                                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 8 }}
+                              >
+                                <Text style={{ color: '#22C55E', fontSize: 11, fontWeight: '900' }}>📂 HISTORIAL EFECTIVO ENTREGADO ({entregadosEf.length})</Text>
+                                <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{abiertoEf ? '▲' : '▼'}</Text>
+                              </TouchableOpacity>
+                              {abiertoEf && (
+                                <View style={{ paddingHorizontal: 8, paddingBottom: 6 }}>
+                                  {entregadosEf.map(p => (
+                                    <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, borderTopWidth: 0.5, borderTopColor: '#1F2937' }}>
+                                      <Text style={{ color: '#E5E7EB', fontSize: 11, fontWeight: '700' }}>{p.numero_pedido} • S/ {Number(p.total || 0).toFixed(2)}</Text>
+                                      <Text style={{ color: '#22C55E', fontSize: 10, fontWeight: '800' }}>✅ Entregado</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              )}
+                            </View>
                           )}
                         </View>
                       );
-                    })
-                  )}
+                    })()}
 
                   <TouchableOpacity
                     style={[styles.boton, { backgroundColor: '#1D4ED8', marginTop: 10 }]}
