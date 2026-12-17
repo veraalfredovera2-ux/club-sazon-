@@ -114,12 +114,27 @@ const [modalInfo, setModalInfo] = useState(null);
   const [insCantidad, setInsCantidad] = useState('');
   const [insPrecio, setInsPrecio] = useState('');
   const [insMerma, setInsMerma] = useState('0');
-
-  // Form receta plato
+  // Tabla Excel de receta por plato
   const [prodSeleccionadoCostos, setProdSeleccionadoCostos] = useState('');
-  const [recInsumoId, setRecInsumoId] = useState('');
-  const [recCantidadUsada, setRecCantidadUsada] = useState('');
-  const [recSoloDelivery, setRecSoloDelivery] = useState(false);
+  const [busquedaInsumoRec, setBusquedaInsumoRec] = useState('');
+  const [cantidadesExcel, setCantidadesExcel] = useState({}); // { [insumoId]: '20' }
+  const [deliveryExcel, setDeliveryExcel] = useState({}); // { [insumoId]: true/false }
+  const [guardandoRecetaExcel, setGuardandoRecetaExcel] = useState(false);
+
+  // Rellena las casillas de la tabla automáticamente al elegir un plato
+  useEffect(() => {
+    if (!prodSeleccionadoCostos) return;
+    const cants = {};
+    const delivs = {};
+    listaRecetas
+      .filter((r) => String(r.producto_id) === String(prodSeleccionadoCostos))
+      .forEach((r) => {
+        cants[String(r.insumo_id)] = String(r.cantidad_usada);
+        delivs[String(r.insumo_id)] = Boolean(r.solo_delivery);
+      });
+    setCantidadesExcel(cants);
+    setDeliveryExcel(delivs);
+  }, [prodSeleccionadoCostos, listaRecetas]);
 
   const cargarDatosCostos = async () => {
     const hdrs = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
@@ -516,16 +531,20 @@ const [modalInfo, setModalInfo] = useState(null);
               })}
             </View>
           )}
-                              {tabCostos === 'recetas' && (() => {
+                  {tabCostos === 'recetas' && (() => {
             const listaProductos = Array.isArray(catalogo) ? catalogo : [];
             const prodActual = listaProductos.find((p) => String(p.id) === String(prodSeleccionadoCostos));
-            const ingredientesPlato = listaRecetas.filter((r) => String(r.producto_id) === String(prodSeleccionadoCostos));
+
             let cSalon = 0, cDelivery = 0;
-            ingredientesPlato.forEach((it) => {
-              const ins = listaInsumos.find((i) => String(i.id) === String(it.insumo_id));
-              const sub = costoUnitarioBase(ins) * Number(it.cantidad_usada || 0);
-              if (it.solo_delivery) cDelivery += sub; else cSalon += sub;
+            listaInsumos.forEach((ins) => {
+              const cant = Number(cantidadesExcel[String(ins.id)] || 0);
+              if (cant > 0) {
+                const sub = costoUnitarioBase(ins) * cant;
+                if (deliveryExcel[String(ins.id)]) cDelivery += sub;
+                else cSalon += sub;
+              }
             });
+
             const pctG = Number(configCostos.porcentaje_gastos_fijos || 0) / 100;
             const pctM = Number(configCostos.porcentaje_ganancia_deseada || 0) / 100;
             const costoTotal = (cSalon + cDelivery) * (1 + pctG);
@@ -534,14 +553,70 @@ const [modalInfo, setModalInfo] = useState(null);
             const ganancia = precioAct - costoTotal;
             const margen = precioAct > 0 ? (ganancia / precioAct) * 100 : 0;
 
+            const insumosFiltrados = listaInsumos.filter((i) =>
+              i.nombre.toLowerCase().includes(busquedaInsumoRec.toLowerCase().trim())
+            );
+
+            const platosConReceta = listaProductos.filter(
+              (p) => String(p.id) !== String(prodSeleccionadoCostos) && listaRecetas.some((r) => String(r.producto_id) === String(p.id))
+            );
+
+            const clonarRecetaDe = (otroProdId) => {
+              const cants = {};
+              const delivs = {};
+              listaRecetas
+                .filter((r) => String(r.producto_id) === String(otroProdId))
+                .forEach((r) => {
+                  cants[String(r.insumo_id)] = String(r.cantidad_usada);
+                  delivs[String(r.insumo_id)] = Boolean(r.solo_delivery);
+                });
+              setCantidadesExcel(cants);
+              setDeliveryExcel(delivs);
+              mostrarAviso('Clonado', 'Cantidades copiadas. Ajusta y guarda.');
+            };
+
+            const guardarTablaExcel = async () => {
+              if (!prodActual) return;
+              setGuardandoRecetaExcel(true);
+              try {
+                await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas?producto_id=eq.${prodActual.id}`, {
+                  method: 'DELETE',
+                  headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+                });
+                const filasNuevas = listaInsumos
+                  .filter((ins) => Number(cantidadesExcel[String(ins.id)] || 0) > 0)
+                  .map((ins) => ({
+                    producto_id: prodActual.id,
+                    insumo_id: ins.id,
+                    cantidad_usada: Number(cantidadesExcel[String(ins.id)]),
+                    solo_delivery: Boolean(deliveryExcel[String(ins.id)])
+                  }));
+                if (filasNuevas.length > 0) {
+                  await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                    body: JSON.stringify(filasNuevas)
+                  });
+                }
+                await cargarDatosCostos();
+                mostrarAviso('Guardado', `Receta guardada (${filasNuevas.length} insumos).`);
+              } catch (e) {
+                mostrarAviso('Error', e.message);
+              }
+              setGuardandoRecetaExcel(false);
+            };
             return (
               <View>
                 <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
-                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13, marginBottom: 8 }}>1. ELIGE UN PLATO</Text>
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13, marginBottom: 8 }}>1. ELIGE UN PLATO DE TU MENÚ</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={{ flexDirection: 'row', gap: 6 }}>
                       {listaProductos.map((prod) => (
-                        <TouchableOpacity key={prod.id} onPress={() => setProdSeleccionadoCostos(String(prod.id))} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: String(prodSeleccionadoCostos) === String(prod.id) ? ROJO : '#1F2937', borderWidth: 1, borderColor: DORADO }}>
+                        <TouchableOpacity
+                          key={prod.id}
+                          onPress={() => setProdSeleccionadoCostos(String(prod.id))}
+                          style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: String(prodSeleccionadoCostos) === String(prod.id) ? ROJO : '#1F2937', borderWidth: 1, borderColor: String(prodSeleccionadoCostos) === String(prod.id) ? DORADO : BORDE }}
+                        >
                           <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{prod.nombre}</Text>
                         </TouchableOpacity>
                       ))}
@@ -550,62 +625,90 @@ const [modalInfo, setModalInfo] = useState(null);
                 </View>
 
                 {prodActual && (
-                  <View style={styles.tarjetaPedido}>
-                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13, marginBottom: 8 }}>2. INSUMOS DE: {prodActual.nombre.toUpperCase()}</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
-                        {listaInsumos.map((ins) => (
-                          <TouchableOpacity key={ins.id} onPress={() => setRecInsumoId(String(ins.id))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: String(recInsumoId) === String(ins.id) ? '#16A34A' : '#1F2937' }}>
-                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>{ins.nombre} ({ins.unidad_compra === 'kg' ? 'g' : ins.unidad_compra === 'lt' ? 'ml' : 'unid'})</Text>
-                          </TouchableOpacity>
-                        ))}
+                  <>
+                    {platosConReceta.length > 0 && (
+                      <View style={{ marginBottom: 10 }}>
+                        <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 4 }}>📋 COPIAR RECETA DESDE:</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            {platosConReceta.map((otro) => (
+                              <TouchableOpacity key={otro.id} onPress={() => clonarRecetaDe(otro.id)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#1E3A8A', borderWidth: 1, borderColor: '#3B82F6' }}>
+                                <Text style={{ color: '#DBEAFE', fontSize: 10, fontWeight: '800' }}>Copiar {otro.nombre}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </ScrollView>
                       </View>
-                    </ScrollView>
-                    <TextInput style={styles.campo} keyboardType="numeric" placeholder="Cantidad usada (g, ml o unid)" placeholderTextColor="#6B7280" value={recCantidadUsada} onChangeText={setRecCantidadUsada} />
-                    <TouchableOpacity onPress={() => setRecSoloDelivery(!recSoloDelivery)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                      <View style={{ width: 18, height: 18, borderRadius: 4, backgroundColor: recSoloDelivery ? DORADO : '#374151', marginRight: 8 }} />
-                      <Text style={{ color: '#D1D5DB', fontSize: 12 }}>Solo Delivery / Llevar (envase, bolsa)</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.boton}
-                      onPress={async () => {
-                        if (!recInsumoId || !recCantidadUsada) return mostrarAviso('Aviso', 'Elige insumo y cantidad.');
-                        await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                          body: JSON.stringify({ producto_id: prodActual.id, insumo_id: recInsumoId, cantidad_usada: Number(recCantidadUsada), solo_delivery: recSoloDelivery })
-                        });
-                        setRecCantidadUsada(''); setRecSoloDelivery(false); cargarDatosCostos();
-                      }}
-                    >
-                      <Text style={styles.textoBoton}>+ AÑADIR A RECETA</Text>
-                    </TouchableOpacity>
+                    )}
 
-                    {ingredientesPlato.map((it) => {
-                      const ins = listaInsumos.find((i) => String(i.id) === String(it.insumo_id));
-                      return (
-                        <View key={it.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#1F2937' }}>
-                          <Text style={{ color: '#E5E7EB', fontSize: 12 }}>• {ins?.nombre} ({it.cantidad_usada}) {it.solo_delivery ? '[Deliv]' : ''}</Text>
-                          <TouchableOpacity onPress={async () => { await fetch(`${SUPABASE_URL}/rest/v1/producto_recetas?id=eq.${it.id}`, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }); cargarDatosCostos(); }}>
-                            <Text style={{ color: '#FCA5A5', fontWeight: '900' }}>✕</Text>
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    })}
+                    <View style={[styles.tarjetaPedido, { padding: 10 }]}>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13, marginBottom: 8 }}>2. HOJA DE COSTOS: {prodActual.nombre.toUpperCase()}</Text>
+                      <TextInput style={[styles.campo, { marginBottom: 8 }]} placeholder="🔍 Buscar insumo..." placeholderTextColor="#6B7280" value={busquedaInsumoRec} onChangeText={setBusquedaInsumoRec} />
 
-                    <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: '#111827', borderWidth: 1, borderColor: ganancia > 0 ? '#16A34A' : ROJO }}>
-                      <Text style={{ color: '#D1D5DB', fontSize: 12 }}>Comida: S/ {cSalon.toFixed(2)} | Empaque: S/ {cDelivery.toFixed(2)}</Text>
+                      <View style={{ flexDirection: 'row', backgroundColor: '#111827', paddingVertical: 8, paddingHorizontal: 6, borderTopLeftRadius: 8, borderTopRightRadius: 8, borderBottomWidth: 1, borderColor: DORADO }}>
+                        <Text style={{ flex: 2.2, color: DORADO, fontWeight: '900', fontSize: 10 }}>INSUMO</Text>
+                        <Text style={{ flex: 1.3, color: DORADO, fontWeight: '900', fontSize: 10, textAlign: 'center' }}>CANTIDAD</Text>
+                        <Text style={{ flex: 0.8, color: DORADO, fontWeight: '900', fontSize: 10, textAlign: 'center' }}>DELIV</Text>
+                        <Text style={{ flex: 1.1, color: DORADO, fontWeight: '900', fontSize: 10, textAlign: 'right' }}>COSTO</Text>
+                      </View>
+
+                      {insumosFiltrados.map((ins, idx) => {
+                        const idStr = String(ins.id);
+                        const valCant = cantidadesExcel[idStr] ?? '';
+                        const cantNum = Number(valCant || 0);
+                        const esDeliv = Boolean(deliveryExcel[idStr]);
+                        const costoFila = costoUnitarioBase(ins) * cantNum;
+                        const suf = ins.unidad_compra === 'kg' ? 'g' : ins.unidad_compra === 'lt' ? 'ml' : 'unid';
+                        const activa = cantNum > 0;
+
+                        return (
+                          <View key={ins.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 6, backgroundColor: activa ? 'rgba(22, 163, 74, 0.14)' : idx % 2 === 0 ? '#18181B' : '#1F1F23', borderBottomWidth: 1, borderColor: '#27272A' }}>
+                            <View style={{ flex: 2.2, paddingRight: 4 }}>
+                              <Text style={{ color: activa ? '#4ADE80' : '#E5E7EB', fontWeight: activa ? '900' : '600', fontSize: 11 }}>{ins.nombre}</Text>
+                              <Text style={{ color: '#9CA3AF', fontSize: 9 }}>en {suf}</Text>
+                            </View>
+                            <View style={{ flex: 1.3, alignItems: 'center' }}>
+                              <TextInput
+                                keyboardType="numeric"
+                                placeholder="0"
+                                placeholderTextColor="#52525B"
+                                value={valCant}
+                                onChangeText={(txt) => setCantidadesExcel({ ...cantidadesExcel, [idStr]: txt })}
+                                style={{ width: '90%', backgroundColor: '#09090B', color: '#FFF', borderWidth: 1, borderColor: activa ? '#16A34A' : '#3F3F46', borderRadius: 6, paddingVertical: 4, paddingHorizontal: 6, textAlign: 'center', fontWeight: '900', fontSize: 12 }}
+                              />
+                            </View>
+                            <View style={{ flex: 0.8, alignItems: 'center' }}>
+                              <TouchableOpacity onPress={() => setDeliveryExcel({ ...deliveryExcel, [idStr]: !esDeliv })} style={{ width: 22, height: 22, borderRadius: 5, backgroundColor: esDeliv ? DORADO : '#27272A', borderWidth: 1, borderColor: esDeliv ? '#FFF' : '#52525B', alignItems: 'center', justifyContent: 'center' }}>
+                                {esDeliv && <Text style={{ color: '#000', fontWeight: '900', fontSize: 11 }}>✓</Text>}
+                              </TouchableOpacity>
+                            </View>
+                            <View style={{ flex: 1.1, alignItems: 'flex-end' }}>
+                              <Text style={{ color: activa ? DORADO : '#71717A', fontWeight: '900', fontSize: 11 }}>S/ {costoFila.toFixed(2)}</Text>
+                            </View>
+                          </View>
+                        );
+                      })}
+
+                      <TouchableOpacity style={[styles.boton, { marginTop: 12 }]} disabled={guardandoRecetaExcel} onPress={guardarTablaExcel}>
+                        <Text style={styles.textoBoton}>{guardandoRecetaExcel ? 'GUARDANDO TABLA...' : '💾 GUARDAR TODA LA RECETA'}</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={[styles.tarjetaPedido, { borderColor: ganancia > 0 ? '#16A34A' : ROJO, backgroundColor: '#111827' }]}>
+                      <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 6 }}>📊 RESULTADO EN VIVO</Text>
+                      <Text style={{ color: '#D1D5DB', fontSize: 12 }}>Comida: S/ {cSalon.toFixed(2)} | Empaque: S/ {cDelivery.toFixed(2)} | Gastos ({configCostos.porcentaje_gastos_fijos}%): S/ {((cSalon + cDelivery) * pctG).toFixed(2)}</Text>
                       <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', marginTop: 4 }}>COSTO TOTAL REAL: S/ {costoTotal.toFixed(2)}</Text>
                       <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900' }}>PRECIO SUGERIDO ({configCostos.porcentaje_ganancia_deseada}%): S/ {precioRec.toFixed(2)}</Text>
                       <Text style={{ color: ganancia > 0 ? '#4ADE80' : '#FCA5A5', fontWeight: '900', fontSize: 13, marginTop: 6 }}>
                         Carta: S/ {precioAct.toFixed(2)} → {ganancia > 0 ? `✅ GANAS S/ ${ganancia.toFixed(2)} (${margen.toFixed(0)}%)` : `🚨 PIERDES S/ ${Math.abs(ganancia).toFixed(2)}`}
                       </Text>
                     </View>
-                  </View>
+                  </>
                 )}
               </View>
             );
           })()}
+
 
           {tabCostos === 'config' && (
             <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
