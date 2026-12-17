@@ -484,73 +484,41 @@ const [modalInfo, setModalInfo] = useState(null);
 
                     {tabCostos === 'insumos' && (
             <View>
-              <View style={[styles.tarjetaPedido, { borderColor: insEditandoId ? '#3B82F6' : DORADO }]}>
-                <Text style={{ color: insEditandoId ? '#60A5FA' : DORADO, fontWeight: '900', fontSize: 14, marginBottom: 8 }}>
-                  {insEditandoId ? '✏️ EDITAR INSUMO' : 'REGISTRAR COMPRA / INSUMO'}
-                </Text>
-                <TextInput style={styles.campo} placeholder="Nombre (ej. Pollo, Arroz, Envase)" placeholderTextColor="#6B7280" value={insNombre} onChangeText={setInsNombre} />
-                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
-                  {['kg', 'lt', 'unidad'].map((u) => (
-                    <TouchableOpacity key={u} onPress={() => setInsUnidad(u)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: insUnidad === u ? ROJO : '#1F2937', alignItems: 'center' }}>
-                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{u.toUpperCase()}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <TextInput style={styles.campo} keyboardType="numeric" placeholder={`Cantidad comprada (${insUnidad})`} placeholderTextColor="#6B7280" value={insCantidad} onChangeText={setInsCantidad} />
-                <TextInput style={styles.campo} keyboardType="numeric" placeholder="Precio pagado S/" placeholderTextColor="#6B7280" value={insPrecio} onChangeText={setInsPrecio} />
-                <TextInput style={styles.campo} keyboardType="numeric" placeholder="% Merma / desperdicio (opcional)" placeholderTextColor="#6B7280" value={insMerma} onChangeText={setInsMerma} />
-
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {insEditandoId && (
-                    <TouchableOpacity
-                      style={[styles.boton, { flex: 1, backgroundColor: '#374151' }]}
-                      onPress={() => {
-                        setInsEditandoId(null);
-                        setInsNombre(''); setInsUnidad('kg'); setInsCantidad(''); setInsPrecio(''); setInsMerma('0');
-                      }}
-                    >
-                      <Text style={styles.textoBoton}>CANCELAR</Text>
-                    </TouchableOpacity>
-                  )}
-
+              {/* Formulario normal para registrar insumo nuevo */}
+              {!insEditandoId && (
+                <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 8 }}>REGISTRAR COMPRA / INSUMO</Text>
+                  <TextInput style={styles.campo} placeholder="Nombre (ej. Pollo, Arroz, Envase)" placeholderTextColor="#6B7280" value={insNombre} onChangeText={setInsNombre} />
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                    {['kg', 'lt', 'unidad'].map((u) => (
+                      <TouchableOpacity key={u} onPress={() => setInsUnidad(u)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: insUnidad === u ? ROJO : '#1F2937', alignItems: 'center' }}>
+                        <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{u.toUpperCase()}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <TextInput style={styles.campo} keyboardType="numeric" placeholder={`Cantidad comprada (${insUnidad})`} placeholderTextColor="#6B7280" value={insCantidad} onChangeText={setInsCantidad} />
+                  <TextInput style={styles.campo} keyboardType="numeric" placeholder="Precio pagado S/" placeholderTextColor="#6B7280" value={insPrecio} onChangeText={setInsPrecio} />
+                  <TextInput style={styles.campo} keyboardType="numeric" placeholder="% Merma / desperdicio (opcional)" placeholderTextColor="#6B7280" value={insMerma} onChangeText={setInsMerma} />
                   <TouchableOpacity
-                    style={[styles.boton, { flex: 2, backgroundColor: insEditandoId ? '#2563EB' : ROJO }]}
+                    style={styles.boton}
                     onPress={async () => {
                       if (!insNombre || !insCantidad || !insPrecio) return mostrarAviso('Aviso', 'Completa nombre, cantidad y precio.');
-                      const payload = {
-                        nombre: insNombre.trim(),
-                        unidad_compra: insUnidad,
-                        cantidad_compra: Number(insCantidad),
-                        precio_compra: Number(insPrecio),
-                        porcentaje_merma: Number(insMerma || 0)
-                      };
-
-                      if (insEditandoId) {
-                        await fetch(`${SUPABASE_URL}/rest/v1/insumos?id=eq.${insEditandoId}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                          body: JSON.stringify(payload)
-                        });
-                        mostrarAviso('Actualizado', 'Insumo modificado y recetas recalculadas.');
-                      } else {
-                        await fetch(`${SUPABASE_URL}/rest/v1/insumos`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                          body: JSON.stringify(payload)
-                        });
-                        mostrarAviso('Guardado', 'Insumo registrado.');
-                      }
-
-                      setInsEditandoId(null);
+                      await fetch(`${SUPABASE_URL}/rest/v1/insumos`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                        body: JSON.stringify({ nombre: insNombre.trim(), unidad_compra: insUnidad, cantidad_compra: Number(insCantidad), precio_compra: Number(insPrecio), porcentaje_merma: Number(insMerma || 0) })
+                      });
                       setInsNombre(''); setInsUnidad('kg'); setInsCantidad(''); setInsPrecio(''); setInsMerma('0');
                       cargarDatosCostos();
+                      mostrarAviso('Guardado', 'Insumo registrado.');
                     }}
                   >
-                    <Text style={styles.textoBoton}>{insEditandoId ? 'ACTUALIZAR INSUMO' : 'GUARDAR INSUMO'}</Text>
+                    <Text style={styles.textoBoton}>GUARDAR INSUMO</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              )}
 
+              {/* Lista de insumos */}
               {listaInsumos.map((ins) => {
                 const cBase = costoUnitarioBase(ins);
                 const suf = ins.unidad_compra === 'kg' ? 'g' : ins.unidad_compra === 'lt' ? 'ml' : 'unid';
@@ -571,8 +539,6 @@ const [modalInfo, setModalInfo] = useState(null);
                           setInsCantidad(String(ins.cantidad_compra));
                           setInsPrecio(String(ins.precio_compra));
                           setInsMerma(String(ins.porcentaje_merma || 0));
-                          scrollCostosRef.current?.scrollTo({ y: 0, animated: true });
-                          
                         }}
                         style={{ backgroundColor: '#1D4ED8', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8 }}
                       >
@@ -595,9 +561,75 @@ const [modalInfo, setModalInfo] = useState(null);
                   </View>
                 );
               })}
+
+              {/* VENTANA FLOTANTE (MODAL) EN EL CENTRO PARA EDITAR */}
+              <Modal visible={Boolean(insEditandoId)} transparent animationType="fade">
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', padding: 16 }}>
+                  <View style={[styles.tarjetaPedido, { borderColor: '#3B82F6', borderWidth: 2, backgroundColor: '#111827' }]}>
+                    <Text style={{ color: '#60A5FA', fontWeight: '900', fontSize: 15, marginBottom: 10, textAlign: 'center' }}>
+                      ✏️ EDITAR INSUMO
+                    </Text>
+
+                    <TextInput style={styles.campo} placeholder="Nombre" placeholderTextColor="#6B7280" value={insNombre} onChangeText={setInsNombre} />
+
+                    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                      {['kg', 'lt', 'unidad'].map((u) => (
+                        <TouchableOpacity key={u} onPress={() => setInsUnidad(u)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: insUnidad === u ? ROJO : '#1F2937', alignItems: 'center' }}>
+                          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{u.toUpperCase()}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, marginBottom: 2 }}>CANTIDAD COMPRADA ({insUnidad.toUpperCase()})</Text>
+                    <TextInput style={styles.campo} keyboardType="numeric" value={insCantidad} onChangeText={setInsCantidad} />
+
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, marginBottom: 2 }}>PRECIO TOTAL PAGADO (S/)</Text>
+                    <TextInput style={styles.campo} keyboardType="numeric" value={insPrecio} onChangeText={setInsPrecio} />
+
+                    <Text style={{ color: '#9CA3AF', fontSize: 10, marginBottom: 2 }}>% MERMA / DESPERDICIO</Text>
+                    <TextInput style={styles.campo} keyboardType="numeric" value={insMerma} onChangeText={setInsMerma} />
+
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                      <TouchableOpacity
+                        style={[styles.boton, { flex: 1, backgroundColor: '#374151' }]}
+                        onPress={() => {
+                          setInsEditandoId(null);
+                          setInsNombre(''); setInsUnidad('kg'); setInsCantidad(''); setInsPrecio(''); setInsMerma('0');
+                        }}
+                      >
+                        <Text style={styles.textoBoton}>CANCELAR</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[styles.boton, { flex: 1.5, backgroundColor: '#2563EB' }]}
+                        onPress={async () => {
+                          if (!insNombre || !insCantidad || !insPrecio) return mostrarAviso('Aviso', 'Completa los datos.');
+                          await fetch(`${SUPABASE_URL}/rest/v1/insumos?id=eq.${insEditandoId}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                            body: JSON.stringify({
+                              nombre: insNombre.trim(),
+                              unidad_compra: insUnidad,
+                              cantidad_compra: Number(insCantidad),
+                              precio_compra: Number(insPrecio),
+                              porcentaje_merma: Number(insMerma || 0)
+                            })
+                          });
+                          setInsEditandoId(null);
+                          setInsNombre(''); setInsUnidad('kg'); setInsCantidad(''); setInsPrecio(''); setInsMerma('0');
+                          cargarDatosCostos();
+                          mostrarAviso('Actualizado', 'Insumo modificado.');
+                        }}
+                      >
+                        <Text style={styles.textoBoton}>GUARDAR CAMBIOS</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              </Modal>
             </View>
           )}
-
+                      
                   {tabCostos === 'recetas' && (() => {
             const listaProductos = Array.isArray(catalogo) ? catalogo : [];
             const prodActual = listaProductos.find((p) => String(p.id) === String(prodSeleccionadoCostos));
