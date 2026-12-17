@@ -115,6 +115,7 @@ const [modalInfo, setModalInfo] = useState(null);
   const [insPrecio, setInsPrecio] = useState('');
   const [insMerma, setInsMerma] = useState('0');
     const [insEditandoId, setInsEditandoId] = useState(null);
+    const scrollCostosRef = useRef(null);
   // Tabla Excel de receta por plato
   const [prodSeleccionadoCostos, setProdSeleccionadoCostos] = useState('');
   const [busquedaInsumoRec, setBusquedaInsumoRec] = useState('');
@@ -464,7 +465,7 @@ const [modalInfo, setModalInfo] = useState(null);
         </View>
       )}
       {sec === 'costos' && (
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140 }}>
+    <ScrollView ref={scrollCostosRef} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140 }}>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
             {[
               { id: 'recetas', label: '1. RECETAS' },
@@ -570,6 +571,8 @@ const [modalInfo, setModalInfo] = useState(null);
                           setInsCantidad(String(ins.cantidad_compra));
                           setInsPrecio(String(ins.precio_compra));
                           setInsMerma(String(ins.porcentaje_merma || 0));
+                          scrollCostosRef.current?.scrollTo({ y: 0, animated: true });
+                          
                         }}
                         style={{ backgroundColor: '#1D4ED8', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8 }}
                       >
