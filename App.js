@@ -1228,23 +1228,67 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                       {!!(metodoPago === 'Yape' ? cfgPagos.qr_yape : cfgPagos.qr_plin) && (
                         <Image source={{ uri: metodoPago === 'Yape' ? cfgPagos.qr_yape : cfgPagos.qr_plin }} style={{ width: 150, height: 150, borderRadius: 10, marginVertical: 6 }} />
                       )}
-                      <TouchableOpacity
-                        style={[styles.boton, { backgroundColor: comprobanteUrl ? '#16A34A' : '#1E293B', width: '100%', paddingVertical: 10 }]}
-                        disabled={subiendoComp}
-                        onPress={async () => {
-                          setSubiendoComp(true);
-                          try {
-                            const url = await subirImagenGaleria();
-                            if (url) { setComprobanteUrl(url); const chk = await verificarCapturaMonto(url, totalFinal, 'pago'); setAlertaVerifPago(chk || ''); mostrarAviso('Comprobante listo', chk || 'Captura adjuntada al pedido.'); }
+                                    <TouchableOpacity
+                style={[styles.boton, { backgroundColor: comprobanteUrl ? (alertaVerifPago ? '#991B1B' : '#16A34A') : '#742284', width: '100%' }]}
+                onPress={() => {
+                  if (typeof document !== 'undefined') {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/*';
+                    input.onchange = async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setSubiendoComp(true);
+                      try {
+                        const nombreArchivo = `pago_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+                        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/productos/${nombreArchivo}`, {
+                          method: 'POST',
+                          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type || 'image/jpeg' },
+                          body: file
+                        });
+                        let urlFinal = '';
+                        if (upRes.ok) {
+                          urlFinal = `${SUPABASE_URL}/storage/v1/object/public/productos/${nombreArchivo}`;
+                        } else {
+                          urlFinal = await new Promise((res) => {
+                            const r = new FileReader();
+                            r.onload = () => res(r.result);
+                            r.readAsDataURL(file);
+                          });
+                        }
+                        if (urlFinal) {
+                          setComprobanteUrl(urlFinal);
+                          const chk = await verificarCapturaMonto(urlFinal, totalFinal, 'pago');
+                          setAlertaVerifPago(chk || '');
+                          mostrarAviso(chk ? '⚠️ Revisa el monto' : 'Comprobante listo', chk || 'Captura verificada y adjuntada.');
+                        }
+                      } catch (err) {
+                        mostrarAviso('Error', err.message);
+                      } finally {
+                        setSubiendoComp(false);
+                      }
+                    };
+                    input.click();
+                  }
+                }}
+              >
+                <Text style={styles.textoBoton}>
+                  {subiendoComp
+                    ? 'SUBIENDO CAPTURA...'
+                    : comprobanteUrl
+                    ? '🔄 CAMBIAR CAPTURA DE PAGO'
+                    : `📎 ADJUNTAR CAPTURA (${metodoPago})`}
+                </Text>
+              </TouchableOpacity>
 
-                          } catch (e) { mostrarAviso('Error', e.message); } finally { setSubiendoComp(false); }
-                        }}
-                      >
-                        <Text style={styles.textoBoton}>
-                          {subiendoComp ? 'SUBIENDO CAPTURA...' : comprobanteUrl ? '✅ CAPTURA DE PAGO ADJUNTADA' : `📎 ADJUNTAR CAPTURA DE PAGO ${metodoPago.toUpperCase()}`}
-                        </Text>
-                      </TouchableOpacity>
-              
+              {comprobanteUrl ? (
+                <View style={{ width: '100%', marginTop: 8, padding: 8, borderRadius: 10, backgroundColor: alertaVerifPago ? '#450A0A' : '#052E16', borderWidth: 1, borderColor: alertaVerifPago ? ROJO : '#16A34A' }}>
+                  <Text style={{ color: alertaVerifPago ? '#FCA5A5' : '#4ADE80', fontSize: 11, fontWeight: '900', textAlign: 'center' }}>
+                    {alertaVerifPago ? `🚨 ${alertaVerifPago}` : '✅ CAPTURA ADJUNTADA CORRECTAMENTE'}
+                  </Text>
+                </View>
+              ) : null}
+
                               {propinaAplicada > 0 && (
                   <View style={{ width: '100%', marginTop: 8 }}>
                     <Text style={{ color: '#9CA3AF', fontSize: 10, textAlign: 'center', marginBottom: 4 }}>
