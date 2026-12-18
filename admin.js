@@ -1336,7 +1336,7 @@ const [modalInfo, setModalInfo] = useState(null);
                       categoria: editProd.categoria,
                       precio: Number(editProd.precio),
                       imagen_url: editProd.imagen_url || '',
-                      disponible: true
+                      disponible: true,
                       turno: 'Ambos'
                     };
 
