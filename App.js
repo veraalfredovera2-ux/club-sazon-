@@ -164,7 +164,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       if (!window.Tesseract) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = 'https://jsdelivr.net';
+                    s.src = 'https://jsdelivr.net';
           s.onload = resolve;
           s.onerror = reject;
           document.head.appendChild(s);
