@@ -155,24 +155,74 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
     const [comprobantePropinaUrl, setComprobantePropinaUrl] = useState('');
   const [subiendoCompPropina, setSubiendoCompPropina] = useState(false);
   const [alertaVerifPago, setAlertaVerifPago] = useState('');
-    const verificarCapturaMonto = async (dataUrl, montoEsperado, etiqueta = 'pago') => {
+    const [nroOperacionPago, setNroOperacionPago] = useState('')
+      const verificarCapturaMonto = async (dataUri, montoEsperado, etiqueta = 'pago') => {
     try {
-      if (typeof window !== 'undefined' && 'TextDetector' in window) {
-        const img = new window.Image();
-        img.src = dataUrl;
-        await new Promise(r => { img.onload = r; img.onerror = r; });
-        const detector = new window.TextDetector();
-        const textos = await detector.detect(img);
-        const todo = textos.map(t => t.rawValue).join(' ').replace(/,/g, '.');
-        const mStr = Number(montoEsperado).toFixed(2);
-        const mEnt = String(Math.floor(Number(montoEsperado)));
-        if (todo.includes(mStr) || new RegExp(`\\b${mEnt}(\\.00)?\\b`).test(todo)) {
-          return `✅ Monto ${etiqueta} verificado (S/ ${mStr})`;
-        }
-        return `⚠️ Revisar monto ${etiqueta} (esperado S/ ${mStr})`;
+      if (typeof window === 'undefined') return '';
+      setNroOperacionPago('');
+
+      if (!window.Tesseract) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://jsdelivr.net';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
       }
-    } catch (_) {}
-    return '';
+
+      const resOcr = await window.Tesseract.recognize(dataUri, 'spa');
+      const rawText = resOcr?.data?.text || '';
+      const textoNorm = rawText.replace(/\s+/g, ' ').replace(/,/g, '.').toLowerCase();
+
+      if (textoNorm.length < 10) {
+        return `No se pudo leer el comprobante de ${etiqueta}. Sube una captura nítida.`;
+      }
+
+      const hoyPeru = new Date(Date.now() - 5 * 60 * 60 * 1000);
+      const dia = hoyPeru.getUTCDate();
+      const diaPad = String(dia).padStart(2, '0');
+      const mesNum = hoyPeru.getUTCMonth() + 1;
+      const mesPad = String(mesNum).padStart(2, '0');
+      const mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+      const mesTxt = mesesCortos[hoyPeru.getUTCMonth()];
+
+      const fechaValida =
+        new RegExp(`\\b0?${dia}\\s*(de\\s*)?${mesTxt}`, 'i').test(textoNorm) ||
+        textoNorm.includes(`${diaPad}/${mesPad}`) ||
+        textoNorm.includes(`${dia}/${mesPad}`) ||
+        textoNorm.includes(`${diaPad}-${mesPad}`);
+
+      if (!fechaValida) {
+        return `La fecha de la captura no corresponde a hoy (${diaPad} ${mesTxt}). Sube un comprobante de hoy.`;
+      }
+
+      const matchOp = rawText.match(/(?:operaci[oó]n|operacion|op\.?|referencia|nro\.?)\s*[:#-]?\s*(\d{6,12})/i) || rawText.match(/\b(\d{7,10})\b/);
+      const nroOp = matchOp ? matchOp[1] : '';
+      if (!nroOp) {
+        return `No se detectó el Nro. de operación en la captura de ${etiqueta}.`;
+      }
+
+      const chkDup = await apiSupabase(`pedidos?nro_operacion_pago=eq.${nroOp}&select=id,numero_pedido`);
+      if (Array.isArray(chkDup) && chkDup.length > 0) {
+        return `Captura duplicada: el Nro. de operación ${nroOp} ya fue usado en el pedido #${chkDup[0].numero_pedido}.`;
+      }
+      setNroOperacionPago(nroOp);
+
+      const mStr = Number(montoEsperado).toFixed(2);
+      const mEnt = String(Math.floor(Number(montoEsperado)));
+      const coincideMonto =
+        textoNorm.includes(mStr) ||
+        (Number(montoEsperado) % 1 === 0 && new RegExp(`s/?\\s*${mEnt}(?:\\.00)?\\b`).test(textoNorm));
+
+      if (!coincideMonto && metodoPago !== 'Yape + Efectivo') {
+        return `Monto incorrecto en ${etiqueta}: el pedido es por S/ ${mStr} y la captura no coincide.`;
+      }
+
+      return '';
+    } catch (e) {
+      return `Error verificando captura de ${etiqueta}. Intenta subirla de nuevo.`;
+    }
   };
   
   const [cargando, setCargando] = useState(false);
