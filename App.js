@@ -156,17 +156,18 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
   const [subiendoCompPropina, setSubiendoCompPropina] = useState(false);
   const [alertaVerifPago, setAlertaVerifPago] = useState('');
     const [nroOperacionPago, setNroOperacionPago] = useState('')
-      const verificarCapturaMonto = async (dataUri, montoEsperado, etiqueta = 'pago') => {
+        const verificarCapturaMonto = async (dataUri, montoEsperado, etiqueta = 'pago') => {
     try {
       if (typeof window === 'undefined') return '';
       setNroOperacionPago('');
 
       if (!window.Tesseract) {
         await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Tiempo agotado cargando lector')), 12000);
           const s = document.createElement('script');
-                    s.src = 'https://jsdelivr.net';
-          s.onload = resolve;
-          s.onerror = reject;
+         s.src = ['https:', '', 'unpkg.com', 'tesseract.js@5.0.5', 'dist', 'tesseract.min.js'].join('/');
+          s.onload = () => { clearTimeout(timer); resolve(); };
+          s.onerror = () => { clearTimeout(timer); reject(new Error('No se pudo cargar el lector')); };
           document.head.appendChild(s);
         });
       }
@@ -175,10 +176,15 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       const rawText = resOcr?.data?.text || '';
       const textoNorm = rawText.replace(/\s+/g, ' ').replace(/,/g, '.').toLowerCase();
 
-      if (textoNorm.length < 10) {
-        return `No se pudo leer el comprobante de ${etiqueta}. Sube una captura nítida.`;
+      // 1. VALIDAR QUE SEA UN COMPROBANTE REAL DE YAPE O PLIN (Rechaza fotos de personas/objetos)
+      const esFormatoYapePlin =
+        /yape|yapeaste|plin|plinear|operaci[oó]n|operacion|c[oó]digo de seguridad|destino|datos de la transacci[oó]n|bcp|interbank|bbva|scotiabank/.test(textoNorm);
+
+      if (textoNorm.length < 15 || !esFormatoYapePlin) {
+        return 'La foto que intentas subir no pertenece al formato de comprobante Yape o Plin.';
       }
 
+      // 2. VALIDAR FECHA DE HOY (Hora Perú UTC-5)
       const hoyPeru = new Date(Date.now() - 5 * 60 * 60 * 1000);
       const dia = hoyPeru.getUTCDate();
       const diaPad = String(dia).padStart(2, '0');
@@ -197,10 +203,11 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         return `La fecha de la captura no corresponde a hoy (${diaPad} ${mesTxt}). Sube un comprobante de hoy.`;
       }
 
+      // 3. VALIDAR NÚMERO DE OPERACIÓN Y QUE NO ESTÉ REPETIDO EN SUPABASE
       const matchOp = rawText.match(/(?:operaci[oó]n|operacion|op\.?|referencia|nro\.?)\s*[:#-]?\s*(\d{6,12})/i) || rawText.match(/\b(\d{7,10})\b/);
       const nroOp = matchOp ? matchOp[1] : '';
       if (!nroOp) {
-        return `No se detectó el Nro. de operación en la captura de ${etiqueta}.`;
+        return 'No se detectó el Nro. de operación en el comprobante Yape o Plin.';
       }
 
       const chkDup = await apiSupabase(`pedidos?nro_operacion_pago=eq.${nroOp}&select=id,numero_pedido`);
@@ -209,6 +216,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       }
       setNroOperacionPago(nroOp);
 
+      // 4. VALIDAR MONTO EXACTO (Salvo si eligió pago mixto Yape + Efectivo)
       const mStr = Number(montoEsperado).toFixed(2);
       const mEnt = String(Math.floor(Number(montoEsperado)));
       const coincideMonto =
@@ -216,13 +224,15 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         (Number(montoEsperado) % 1 === 0 && new RegExp(`s/?\\s*${mEnt}(?:\\.00)?\\b`).test(textoNorm));
 
       if (!coincideMonto && metodoPago !== 'Yape + Efectivo') {
-        return `Monto incorrecto en ${etiqueta}: el pedido es por S/ ${mStr} y la captura no coincide.`;
+        return `Monto incorrecto: el pedido es por S/ ${mStr} y la captura no coincide.`;
       }
 
       return '';
     } catch (e) {
-      return `Error verificando captura de ${etiqueta}. Intenta subirla de nuevo.`;
+      return 'No se pudo verificar la captura. Asegúrate de subir un comprobante nítido de Yape o Plin.';
     }
+  };
+
   };
   
   const [cargando, setCargando] = useState(false);
