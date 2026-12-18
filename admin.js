@@ -1228,25 +1228,119 @@ const [modalInfo, setModalInfo] = useState(null);
               <TextInput style={styles.campo} placeholder="Nombre del plato" placeholderTextColor="#6B7280" value={editProd.nombre} onChangeText={v => setEditProd({ ...editProd, nombre: v })} />
               <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editProd.descripcion} onChangeText={v => setEditProd({ ...editProd, descripcion: v })} />
               <Text style={[styles.subtitulo, { marginBottom: 6 }]}>ELIGE CATEGORÍA:</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                {catsDisponibles.map(c => (
-                  <TouchableOpacity key={c} style={[styles.chipCategoria, editProd.categoria === c && styles.chipActivo]} onPress={() => setEditProd({ ...editProd, categoria: c })}>
-                    <Text style={[styles.textoChip, editProd.categoria === c && styles.textoChipActivo]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {catsDisponibles.map((c) => {
+                  const activa = editProd.categoria === c;
+                  return (
+                    <TouchableOpacity
+                      key={c}
+                      onPress={() => setEditProd({ ...editProd, categoria: c })}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        backgroundColor: activa ? ROJO : '#1F2937',
+                        borderWidth: 1,
+                        borderColor: activa ? DORADO : '#374151'
+                      }}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>{c}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              <TextInput style={styles.campo} placeholder="Precio S/" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editProd.precio)} onChangeText={v => setEditProd({ ...editProd, precio: v })} />
-              <TextInput style={styles.campo} placeholder="Puntos que otorga" placeholderTextColor="#6B7280" keyboardType="numeric" value={String(editProd.puntos_otorga)} onChangeText={v => setEditProd({ ...editProd, puntos_otorga: v })} />
-              <TouchableOpacity style={[styles.boton, { backgroundColor: '#1E293B', marginBottom: 8 }]} onPress={() => manejarSubida(url => setEditProd({ ...editProd, imagen_url: url }))} disabled={subiendoImg}>
-                <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
+
+              <TextInput
+                style={styles.campo}
+                placeholder="Precio S/"
+                placeholderTextColor="#6B7280"
+                keyboardType="numeric"
+                value={String(editProd.precio ?? '')}
+                onChangeText={(v) => setEditProd({ ...editProd, precio: v })}
+              />
+              <TextInput
+                style={styles.campo}
+                placeholder="Puntos que otorga (ej. 10)"
+                placeholderTextColor="#6B7280"
+                keyboardType="numeric"
+                value={String(editProd.puntos ?? '')}
+                onChangeText={(v) => setEditProd({ ...editProd, puntos: v })}
+              />
+
+              {/* Selector de foto compatible con Chrome Web y Móvil */}
+              <TouchableOpacity
+                style={[styles.boton, { backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO }]}
+                onPress={() => {
+                  if (typeof document !== 'undefined') {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/*';
+                    input.onchange = async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setSubiendoImg(true);
+                      try {
+                        const nombreArchivo = `plato_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+                        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/productos/${nombreArchivo}`, {
+                          method: 'POST',
+                          headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: `Bearer ${SUPABASE_KEY}`,
+                            'Content-Type': file.type || 'image/jpeg'
+                          },
+                          body: file
+                        });
+                        if (upRes.ok) {
+                          const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/productos/${nombreArchivo}`;
+                          setEditProd((prev) => ({ ...prev, imagen_url: urlPublica }));
+                          mostrarAviso('Foto lista', 'Imagen subida correctamente.');
+                        } else {
+                          // Respaldo: si el bucket tiene otro nombre, guarda vista previa directa
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            setEditProd((prev) => ({ ...prev, imagen_url: reader.result }));
+                            mostrarAviso('Foto cargada', 'Imagen lista para guardar.');
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      } catch (err) {
+                        mostrarAviso('Error', err.message);
+                      }
+                      setSubiendoImg(false);
+                    };
+                    input.click();
+                  }
+                }}
+              >
+                <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO FOTO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
               </TouchableOpacity>
-              <TextInput style={styles.campo} placeholder="O pega URL de imagen (opcional)" placeholderTextColor="#6B7280" value={editProd.imagen_url} onChangeText={v => setEditProd({ ...editProd, imagen_url: v })} />
-              <TouchableOpacity style={styles.boton} onPress={async () => { await guardarPlatoAdmin(editProd); setEditProd(null); await cargarTablas(); mostrarAviso('Guardado', 'Producto actualizado.'); }}>
+
+              <TextInput
+                style={styles.campo}
+                placeholder="O pega URL de imagen (opcional)"
+                placeholderTextColor="#6B7280"
+                value={editProd.imagen_url || ''}
+                onChangeText={(v) => setEditProd({ ...editProd, imagen_url: v })}
+              />
+
+              <TouchableOpacity
+                style={styles.boton}
+                onPress={async () => {
+                  if (!editProd.nombre?.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre del plato o combo.');
+                  if (!editProd.categoria) return mostrarAviso('Falta categoría', 'Toca una categoría arriba (ej. Combo).');
+                  if (!editProd.precio) return mostrarAviso('Falta precio', 'Escribe el precio en S/.');
+                  await guardarPlatoAdmin(editProd);
+                  setEditProd(null);
+                  mostrarAviso('Guardado', 'Producto guardado correctamente.');
+                }}
+              >
                 <Text style={styles.textoBoton}>GUARDAR PRODUCTO</Text>
               </TouchableOpacity>
+
               <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditProd(null)}>
                 <Text style={styles.textoBotonSecundario}>Cancelar</Text>
               </TouchableOpacity>
+
             </View>
           )}
                       {catalogo.map(p => (
