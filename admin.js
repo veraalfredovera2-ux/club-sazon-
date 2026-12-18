@@ -1223,159 +1223,182 @@ const [modalInfo, setModalInfo] = useState(null);
           <TouchableOpacity style={styles.boton} onPress={() => setEditProd({ nombre: '', descripcion: '', categoria: catsDisponibles.at(0) || 'Platos', precio: '', puntos_otorga: '10', imagen_url: '', activo: true })}>
             <Text style={styles.textoBoton}>+ NUEVO PLATO</Text>
           </TouchableOpacity>
-          {editProd && (
-            <View style={[styles.tarjetaPedido, { marginTop: 10, borderColor: DORADO }]}>
-              <TextInput style={styles.campo} placeholder="Nombre del plato" placeholderTextColor="#6B7280" value={editProd.nombre} onChangeText={v => setEditProd({ ...editProd, nombre: v })} />
-              <TextInput style={styles.campo} placeholder="Descripción" placeholderTextColor="#6B7280" value={editProd.descripcion} onChangeText={v => setEditProd({ ...editProd, descripcion: v })} />
-              <Text style={[styles.subtitulo, { marginBottom: 6 }]}>ELIGE CATEGORÍA:</Text>
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                {catsDisponibles.map((c) => {
-                  const activa = editProd.categoria === c;
-                  return (
+                                    <Modal visible={Boolean(editProd)} transparent animationType="fade">
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 14 }}>
+              <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+                {editProd && (
+                  <View style={[styles.tarjetaPedido, { borderColor: DORADO, borderWidth: 2, backgroundColor: '#111827' }]}>
+                    <Text style={{ color: DORADO, fontWeight: '900', fontSize: 15, marginBottom: 10, textAlign: 'center' }}>
+                      {editProd.id ? '✏️ EDITAR PRODUCTO' : '➕ NUEVO PRODUCTO / COMBO'}
+                    </Text>
+
+                    <TextInput
+                      style={styles.campo}
+                      placeholder="Nombre del plato o combo"
+                      placeholderTextColor="#6B7280"
+                      value={editProd.nombre || ''}
+                      onChangeText={(v) => setEditProd({ ...editProd, nombre: v })}
+                    />
+
+                    <TextInput
+                      style={[styles.campo, { minHeight: 55 }]}
+                      placeholder="Descripción e ingredientes"
+                      placeholderTextColor="#6B7280"
+                      multiline
+                      value={editProd.descripcion || ''}
+                      onChangeText={(v) => setEditProd({ ...editProd, descripcion: v })}
+                    />
+
+                    <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 4 }}>ELIGE CATEGORÍA:</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      {catsDisponibles.map((c) => {
+                        const activa = editProd.categoria === c;
+                        return (
+                          <TouchableOpacity
+                            key={c}
+                            onPress={() => setEditProd({ ...editProd, categoria: c })}
+                            style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: activa ? ROJO : '#1F2937', borderWidth: 1, borderColor: activa ? DORADO : '#374151' }}
+                          >
+                            <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{c}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 4 }}>TURNO DISPONIBLE:</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                      {[
+                        { id: 'Ambos', label: 'AMBOS TURNOS' },
+                        { id: 'Dia', label: '☀️ DÍA' },
+                        { id: 'Noche', label: '🌙 NOCHE' }
+                      ].map((t) => {
+                        const actT = (editProd.turno || 'Ambos') === t.id;
+                        return (
+                          <TouchableOpacity
+                            key={t.id}
+                            onPress={() => setEditProd({ ...editProd, turno: t.id })}
+                            style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: actT ? '#16A34A' : '#1F2937', borderWidth: 1, borderColor: actT ? '#FFF' : '#374151', alignItems: 'center' }}
+                          >
+                            <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 10 }}>{t.label}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <TextInput
+                      style={styles.campo}
+                      placeholder="Precio S/"
+                      placeholderTextColor="#6B7280"
+                      keyboardType="numeric"
+                      value={String(editProd.precio ?? '')}
+                      onChangeText={(v) => setEditProd({ ...editProd, precio: v })}
+                    />
+
                     <TouchableOpacity
-                      key={c}
-                      onPress={() => setEditProd({ ...editProd, categoria: c })}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 10,
-                        backgroundColor: activa ? ROJO : '#1F2937',
-                        borderWidth: 1,
-                        borderColor: activa ? DORADO : '#374151'
+                      style={[styles.boton, { backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO }]}
+                      onPress={() => {
+                        if (typeof document !== 'undefined') {
+                          const input = document.createElement('input');
+                          input.type = 'file';
+                          input.accept = 'image/*';
+                          input.onchange = async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setSubiendoImg(true);
+                            try {
+                              const nombreArchivo = `plato_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+                              const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/productos/${nombreArchivo}`, {
+                                method: 'POST',
+                                headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type || 'image/jpeg' },
+                                body: file
+                              });
+                              if (upRes.ok) {
+                                setEditProd((prev) => ({ ...prev, imagen_url: `${SUPABASE_URL}/storage/v1/object/public/productos/${nombreArchivo}` }));
+                                mostrarAviso('Foto lista', 'Imagen subida correctamente.');
+                              } else {
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  setEditProd((prev) => ({ ...prev, imagen_url: reader.result }));
+                                  mostrarAviso('Foto cargada', 'Imagen lista para guardar.');
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            } catch (err) {
+                              mostrarAviso('Error', err.message);
+                            }
+                            setSubiendoImg(false);
+                          };
+                          input.click();
+                        }
                       }}
                     >
-                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>{c}</Text>
+                      <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO FOTO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
 
-              <TextInput
-                style={styles.campo}
-                placeholder="Precio S/"
-                placeholderTextColor="#6B7280"
-                keyboardType="numeric"
-                value={String(editProd.precio ?? '')}
-                onChangeText={(v) => setEditProd({ ...editProd, precio: v })}
-              />
-              <TextInput
-                style={styles.campo}
-                placeholder="Puntos que otorga (ej. 10)"
-                placeholderTextColor="#6B7280"
-                keyboardType="numeric"
-                value={String(editProd.puntos ?? '')}
-                onChangeText={(v) => setEditProd({ ...editProd, puntos: v })}
-              />
+                    <TextInput
+                      style={styles.campo}
+                      placeholder="O pega URL de imagen (opcional)"
+                      placeholderTextColor="#6B7280"
+                      value={editProd.imagen_url || ''}
+                      onChangeText={(v) => setEditProd({ ...editProd, imagen_url: v })}
+                    />
 
-              {/* Selector de foto compatible con Chrome Web y Móvil */}
-              <TouchableOpacity
-                style={[styles.boton, { backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO }]}
-                onPress={() => {
-                  if (typeof document !== 'undefined') {
-                    const input = document.createElement('input');
-                    input.type = 'file';
-                    input.accept = 'image/*';
-                    input.onchange = async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setSubiendoImg(true);
-                      try {
-                        const nombreArchivo = `plato_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
-                        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/productos/${nombreArchivo}`, {
-                          method: 'POST',
-                          headers: {
-                            apikey: SUPABASE_KEY,
-                            Authorization: `Bearer ${SUPABASE_KEY}`,
-                            'Content-Type': file.type || 'image/jpeg'
-                          },
-                          body: file
-                        });
-                        if (upRes.ok) {
-                          const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/productos/${nombreArchivo}`;
-                          setEditProd((prev) => ({ ...prev, imagen_url: urlPublica }));
-                          mostrarAviso('Foto lista', 'Imagen subida correctamente.');
-                        } else {
-                          // Respaldo: si el bucket tiene otro nombre, guarda vista previa directa
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            setEditProd((prev) => ({ ...prev, imagen_url: reader.result }));
-                            mostrarAviso('Foto cargada', 'Imagen lista para guardar.');
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      } catch (err) {
-                        mostrarAviso('Error', err.message);
-                      }
-                      setSubiendoImg(false);
-                    };
-                    input.click();
-                  }
-                }}
-              >
-                <Text style={styles.textoBoton}>{subiendoImg ? 'SUBIENDO FOTO...' : '📷 SUBIR FOTO DESDE GALERÍA'}</Text>
-              </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                      <TouchableOpacity style={[styles.boton, { flex: 1, backgroundColor: '#374151' }]} onPress={() => setEditProd(null)}>
+                        <Text style={styles.textoBoton}>CANCELAR</Text>
+                      </TouchableOpacity>
 
-              <TextInput
-                style={styles.campo}
-                placeholder="O pega URL de imagen (opcional)"
-                placeholderTextColor="#6B7280"
-                value={editProd.imagen_url || ''}
-                onChangeText={(v) => setEditProd({ ...editProd, imagen_url: v })}
-              />
-              <TouchableOpacity
-                style={styles.boton}
-                onPress={async () => {
-                  if (!editProd.nombre?.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre del plato o combo.');
-                  if (!editProd.categoria) return mostrarAviso('Falta categoría', 'Toca una categoría arriba (ej. Combo).');
-                  if (!editProd.precio) return mostrarAviso('Falta precio', 'Escribe el precio en S/.');
+                      <TouchableOpacity
+                        style={[styles.boton, { flex: 1.5 }]}
+                        onPress={async () => {
+                          if (!editProd.nombre?.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre.');
+                          if (!editProd.categoria) return mostrarAviso('Falta categoría', 'Elige una categoría.');
+                          if (!editProd.precio) return mostrarAviso('Falta precio', 'Escribe el precio en S/.');
 
-                  try {
-                    const datosPlato = {
-                      nombre: editProd.nombre.trim(),
-                      descripcion: (editProd.descripcion || '').trim(),
-                      categoria: editProd.categoria,
-                      precio: Number(editProd.precio),
-                      imagen_url: editProd.imagen_url || '',
-                      disponible: true,
-                      turno: 'Ambos'
-                    };
+                          try {
+                            const sucId = editProd.sucursal_id ?? (sucursalesAdmin?.[0]?.id ? Number(sucursalesAdmin[0].id) : 1);
+                            const datosPlato = {
+                              nombre: editProd.nombre.trim(),
+                              descripcion: (editProd.descripcion || '').trim(),
+                              categoria: editProd.categoria,
+                              precio: Number(editProd.precio),
+                              imagen_url: editProd.imagen_url || '',
+                              disponible: true,
+                              turno: editProd.turno || 'Ambos',
+                              sucursal_id: sucId
+                            };
 
-                    const url = editProd.id
-                      ? `${SUPABASE_URL}/rest/v1/productos?id=eq.${editProd.id}`
-                      : `${SUPABASE_URL}/rest/v1/productos`;
+                            const url = editProd.id
+                              ? `${SUPABASE_URL}/rest/v1/productos?id=eq.${editProd.id}`
+                              : `${SUPABASE_URL}/rest/v1/productos`;
 
-                    const res = await fetch(url, {
-                      method: editProd.id ? 'PATCH' : 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        apikey: SUPABASE_KEY,
-                        Authorization: `Bearer ${SUPABASE_KEY}`
-                      },
-                      body: JSON.stringify(datosPlato)
-                    });
+                            const res = await fetch(url, {
+                              method: editProd.id ? 'PATCH' : 'POST',
+                              headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                              body: JSON.stringify(datosPlato)
+                            });
 
-                    if (res.ok) {
-                      setEditProd(null);
-                      cargarTablas();
-                      mostrarAviso('Guardado', 'Producto guardado correctamente.');
-                    } else {
-                      const errTxt = await res.text();
-                      mostrarAviso('Error Supabase', errTxt);
-                    }
-                  } catch (e) {
-                    mostrarAviso('Error', e.message);
-                  }
-                }}
-              >
-                <Text style={styles.textoBoton}>GUARDAR PRODUCTO</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={[styles.boton, styles.botonSecundario]} onPress={() => setEditProd(null)}>
-                <Text style={styles.textoBotonSecundario}>Cancelar</Text>
-              </TouchableOpacity>
-
+                            if (res.ok) {
+                              setEditProd(null);
+                              cargarTablas();
+                              mostrarAviso('Guardado', 'Producto guardado correctamente.');
+                            } else {
+                              mostrarAviso('Error Supabase', await res.text());
+                            }
+                          } catch (e) {
+                            mostrarAviso('Error', e.message);
+                          }
+                        }}
+                      >
+                        <Text style={styles.textoBoton}>GUARDAR PRODUCTO</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </ScrollView>
             </View>
-          )}
+          </Modal>
+
                       {catalogo.map(p => (
             <View key={p.id} style={styles.tarjetaPedido}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
