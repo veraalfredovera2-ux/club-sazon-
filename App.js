@@ -1239,23 +1239,12 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                       const file = e.target.files?.[0];
                       if (!file) return;
                       setSubiendoComp(true);
-                      try {
-                        const nombreArchivo = `pago_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
-                        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/productos/${nombreArchivo}`, {
-                          method: 'POST',
-                          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type || 'image/jpeg' },
-                          body: file
+                                            try {
+                        const urlFinal = await new Promise((res) => {
+                          const r = new FileReader();
+                          r.onload = () => res(r.result);
+                          r.readAsDataURL(file);
                         });
-                        let urlFinal = '';
-                        if (upRes.ok) {
-                          urlFinal = `${SUPABASE_URL}/storage/v1/object/public/productos/${nombreArchivo}`;
-                        } else {
-                          urlFinal = await new Promise((res) => {
-                            const r = new FileReader();
-                            r.onload = () => res(r.result);
-                            r.readAsDataURL(file);
-                          });
-                        }
                         if (urlFinal) {
                           setComprobanteUrl(urlFinal);
                           const chk = await verificarCapturaMonto(urlFinal, totalFinal, 'pago');
@@ -1266,7 +1255,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                         mostrarAviso('Error', err.message);
                       } finally {
                         setSubiendoComp(false);
-                      }
+                                            }
                     };
                     input.click();
                   }
