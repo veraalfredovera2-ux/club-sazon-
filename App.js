@@ -120,6 +120,7 @@ export default function App() {
   const [vista, setVista] = useState('inicio');
   const [filtroPedCli, setFiltroPedCli] = useState('Activos');
   const [catActiva, setCatActiva] = useState('Todas');
+  const [viendoCategoriasMenu, setViendoCategoriasMenu] = useState(true);
   const [catalogo, setCatalogo] = useState([]);
   const [promos, setPromos] = useState([]);
   const [recompensas, setRecompensas] = useState([]);
@@ -830,161 +831,107 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
             </View>
           </View>
         )}
-                {vista === 'menu' && (
+                  {vista === 'menu' && (
           <View>
-            {/* Encabezado elegante con indicador de turno */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <View>
-                <Text style={[styles.titulo, { marginBottom: 2, letterSpacing: 1 }]}>NUESTRA CARTA</Text>
+                <Text style={[styles.titulo, { marginBottom: 2, letterSpacing: 1 }]}>
+                  {viendoCategoriasMenu ? 'ELIGE UNA CATEGORÍA' : catActiva === 'Todas' ? 'TODA LA CARTA' : catActiva.toUpperCase()}
+                </Text>
                 <Text style={{ color: DORADO, fontSize: 11, fontWeight: '800' }}>
                   {turnoActual === 'Dia'
                     ? `☀️ Turno Día (${cfgPagos.turno_dia_apertura || '06:00 AM'} - ${cfgPagos.turno_dia_cierre || '06:00 PM'})`
                     : `🌙 Turno Noche (${cfgPagos.turno_noche_apertura || '07:00 PM'} - ${cfgPagos.turno_noche_cierre || '12:00 AM'})`}
                 </Text>
               </View>
+
+              {!viendoCategoriasMenu && (
+                <TouchableOpacity
+                  onPress={() => setViendoCategoriasMenu(true)}
+                  style={{ backgroundColor: '#1F2937', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: DORADO }}
+                >
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 11 }}>← CATEGORÍAS</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
-            {/* Barra de categorías estilo píldora */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {listaCatsCliente.map((c) => {
-                  const activa = catActiva === c;
-                  return (
-                    <TouchableOpacity
-                      key={c}
-                      onPress={() => setCatActiva(c)}
-                      style={{
-                        paddingHorizontal: 16,
-                        paddingVertical: 9,
-                        borderRadius: 20,
-                        backgroundColor: activa ? ROJO : TARJETA,
-                        borderWidth: 1.5,
-                        borderColor: activa ? DORADO : '#27272A'
-                      }}
-                    >
-                      <Text style={{ color: activa ? '#FFF' : '#9CA3AF', fontWeight: '900', fontSize: 12 }}>
-                        {c}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
+            {viendoCategoriasMenu ? (
+              <View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
+                  {listaCatsCliente
+                    .filter((c) => c !== 'Todas')
+                    .map((cat) => {
+                      const low = cat.toLowerCase();
+                      const icono = low.includes('combo') ? '🎁' : low.includes('burger') || low.includes('hamburguesa') ? '🍔' : low.includes('alita') || low.includes('pollo') || low.includes('broaster') ? '🍗' : low.includes('salchipapa') || low.includes('papa') ? '🍟' : low.includes('bebida') || low.includes('gaseosa') ? '🥤' : low.includes('perro') ? '🌭' : low.includes('teque') ? '🥟' : '🍽️';
+                      return (
+                        <TouchableOpacity
+                          key={cat}
+                          onPress={() => { setCatActiva(cat); setViendoCategoriasMenu(false); }}
+                          style={{ width: '48%', backgroundColor: TARJETA, borderRadius: 16, paddingVertical: 20, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: low.includes('combo') ? DORADO : '#27272A', marginBottom: 4 }}
+                        >
+                          <Text style={{ fontSize: 34, marginBottom: 8 }}>{icono}</Text>
+                          <Text style={{ color: low.includes('combo') ? DORADO : '#FFF', fontWeight: '900', fontSize: 14, textAlign: 'center' }}>{cat}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
 
-            {prodFiltrados.length === 0 ? (
-              <View style={styles.tarjetaVacia}>
-                <Text style={styles.textoVacio}>No hay platos disponibles en esta categoría para este turno.</Text>
+                <TouchableOpacity
+                  onPress={() => { setCatActiva('Todas'); setViendoCategoriasMenu(false); }}
+                  style={{ marginTop: 14, backgroundColor: ROJO, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: DORADO, alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>📋 VER TODA LA CARTA COMPLETA</Text>
+                </TouchableOpacity>
               </View>
             ) : (
-              prodFiltrados.map((prod) => {
-                const tieneFotoValida = prod.imagen_url && (prod.imagen_url.startsWith('http') || prod.imagen_url.startsWith('data:image'));
-                const puntosPlato = Number(prod.puntos || 0);
-
-                return (
-                  <View
-                    key={prod.id}
-                    style={{
-                      backgroundColor: TARJETA,
-                      borderRadius: 18,
-                      overflow: 'hidden',
-                      marginBottom: 16,
-                      borderWidth: 1,
-                      borderColor: '#27272A'
-                    }}
-                  >
-                    {/* Imagen grande protagonista con degradado y etiquetas */}
-                    <View style={{ height: 185, position: 'relative', backgroundColor: '#111827' }}>
-                      <Image
-                        source={tieneFotoValida ? { uri: prod.imagen_url } : LOGO}
-                        style={{ width: '100%', height: '100%' }}
-                        resizeMode="cover"
-                      />
-                      <DegradadoOscuroCard />
-
-                      {/* Etiqueta de categoría arriba a la izquierda */}
-                      {prod.categoria ? (
-                        <View
-                          style={{
-                            position: 'absolute',
-                            top: 12,
-                            left: 12,
-                            backgroundColor: 'rgba(0,0,0,0.75)',
-                            paddingHorizontal: 10,
-                            paddingVertical: 4,
-                            borderRadius: 8,
-                            borderWidth: 1,
-                            borderColor: DORADO
-                          }}
-                        >
-                          <Text style={{ color: DORADO, fontSize: 10, fontWeight: '900', letterSpacing: 0.5 }}>
-                            {prod.categoria.toUpperCase()}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      {/* Etiqueta de puntos Club Sazón arriba a la derecha */}
-                      {puntosPlato > 0 && (
-                        <View
-                          style={{
-                            position: 'absolute',
-                            top: 12,
-                            right: 12,
-                            backgroundColor: DORADO,
-                            paddingHorizontal: 10,
-                            paddingVertical: 4,
-                            borderRadius: 8
-                          }}
-                        >
-                          <Text style={{ color: '#000', fontSize: 10, fontWeight: '900' }}>
-                            ⭐ +{puntosPlato} PTS
-                          </Text>
-                        </View>
-                      )}
-
-                      {/* Nombre del plato sobre la base oscura de la foto */}
-                      <View style={{ position: 'absolute', bottom: 10, left: 14, right: 14 }}>
-                        <Text style={{ color: '#FFF', fontSize: 19, fontWeight: '900' }} numberOfLines={1}>
-                          {prod.nombre}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Cuerpo inferior: Descripción + Precio y botón Agregar */}
-                    <View style={{ padding: 14 }}>
-                      {(prod.descripcion || prod.ingredientes) ? (
-                        <Text style={{ color: '#9CA3AF', fontSize: 12, lineHeight: 17, marginBottom: 12 }} numberOfLines={2}>
-                          {prod.descripcion || prod.ingredientes}
-                        </Text>
-                      ) : null}
-
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <View>
-                          <Text style={{ color: '#6B7280', fontSize: 10, fontWeight: '800' }}>PRECIO</Text>
-                          <Text style={{ color: DORADO, fontSize: 21, fontWeight: '900' }}>
-                            S/ {Number(prod.precio).toFixed(2)}
-                          </Text>
-                        </View>
-
-                        <TouchableOpacity
-                          onPress={() => agregarAlCarrito(prod, false)}
-                          style={{
-                            backgroundColor: ROJO,
-                            paddingHorizontal: 18,
-                            paddingVertical: 11,
-                            borderRadius: 12,
-                            borderWidth: 1,
-                            borderColor: DORADO,
-                            flexDirection: 'row',
-                            alignItems: 'center'
-                          }}
-                        >
-                          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>+ AGREGAR</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
+              <View>
+                {prodFiltrados.length === 0 ? (
+                  <View style={styles.tarjetaVacia}>
+                    <Text style={styles.textoVacio}>No hay platos disponibles en esta categoría para este turno.</Text>
                   </View>
-                );
-              })
+                ) : (
+                  prodFiltrados.map((prod) => {
+                    const tieneFotoValida = prod.imagen_url && (prod.imagen_url.startsWith('http') || prod.imagen_url.startsWith('data:image'));
+                    const puntosPlato = Number(prod.puntos || 0);
+                    return (
+                      <View key={prod.id} style={{ backgroundColor: TARJETA, borderRadius: 18, overflow: 'hidden', marginBottom: 16, borderWidth: 1, borderColor: '#27272A' }}>
+                        <View style={{ height: 185, position: 'relative', backgroundColor: '#111827' }}>
+                          <Image source={tieneFotoValida ? { uri: prod.imagen_url } : LOGO} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                          <DegradadoOscuroCard />
+                          {prod.categoria ? (
+                            <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: DORADO }}>
+                              <Text style={{ color: DORADO, fontSize: 10, fontWeight: '900' }}>{prod.categoria.toUpperCase()}</Text>
+                            </View>
+                          ) : null}
+                          {puntosPlato > 0 && (
+                            <View style={{ position: 'absolute', top: 12, right: 12, backgroundColor: DORADO, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
+                              <Text style={{ color: '#000', fontSize: 10, fontWeight: '900' }}>⭐ +{puntosPlato} PTS</Text>
+                            </View>
+                          )}
+                          <View style={{ position: 'absolute', bottom: 10, left: 14, right: 14 }}>
+                            <Text style={{ color: '#FFF', fontSize: 19, fontWeight: '900' }} numberOfLines={1}>{prod.nombre}</Text>
+                          </View>
+                        </View>
+
+                        <View style={{ padding: 14 }}>
+                          {prod.descripcion || prod.ingredientes ? (
+                            <Text style={{ color: '#9CA3AF', fontSize: 12, lineHeight: 17, marginBottom: 12 }} numberOfLines={2}>{prod.descripcion || prod.ingredientes}</Text>
+                          ) : null}
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <View>
+                              <Text style={{ color: '#6B7280', fontSize: 10, fontWeight: '800' }}>PRECIO</Text>
+                              <Text style={{ color: DORADO, fontSize: 21, fontWeight: '900' }}>S/ {Number(prod.precio).toFixed(2)}</Text>
+                            </View>
+                            <TouchableOpacity onPress={() => agregarAlCarrito(prod, false)} style={{ backgroundColor: ROJO, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: DORADO }}>
+                              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>+ AGREGAR</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
             )}
           </View>
         )}
