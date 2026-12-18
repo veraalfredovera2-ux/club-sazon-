@@ -1322,16 +1322,48 @@ const [modalInfo, setModalInfo] = useState(null);
                 value={editProd.imagen_url || ''}
                 onChangeText={(v) => setEditProd({ ...editProd, imagen_url: v })}
               />
-
               <TouchableOpacity
                 style={styles.boton}
                 onPress={async () => {
                   if (!editProd.nombre?.trim()) return mostrarAviso('Falta nombre', 'Escribe el nombre del plato o combo.');
                   if (!editProd.categoria) return mostrarAviso('Falta categoría', 'Toca una categoría arriba (ej. Combo).');
                   if (!editProd.precio) return mostrarAviso('Falta precio', 'Escribe el precio en S/.');
-                  await guardarPlatoAdmin(editProd);
-                  setEditProd(null);
-                  mostrarAviso('Guardado', 'Producto guardado correctamente.');
+
+                  try {
+                    const datosPlato = {
+                      nombre: editProd.nombre.trim(),
+                      descripcion: (editProd.descripcion || '').trim(),
+                      categoria: editProd.categoria,
+                      precio: Number(editProd.precio),
+                      imagen_url: editProd.imagen_url || '',
+                      disponible: true
+                    };
+
+                    const url = editProd.id
+                      ? `${SUPABASE_URL}/rest/v1/productos?id=eq.${editProd.id}`
+                      : `${SUPABASE_URL}/rest/v1/productos`;
+
+                    const res = await fetch(url, {
+                      method: editProd.id ? 'PATCH' : 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        apikey: SUPABASE_KEY,
+                        Authorization: `Bearer ${SUPABASE_KEY}`
+                      },
+                      body: JSON.stringify(datosPlato)
+                    });
+
+                    if (res.ok) {
+                      setEditProd(null);
+                      cargarTablas();
+                      mostrarAviso('Guardado', 'Producto guardado correctamente.');
+                    } else {
+                      const errTxt = await res.text();
+                      mostrarAviso('Error Supabase', errTxt);
+                    }
+                  } catch (e) {
+                    mostrarAviso('Error', e.message);
+                  }
                 }}
               >
                 <Text style={styles.textoBoton}>GUARDAR PRODUCTO</Text>
