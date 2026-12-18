@@ -476,9 +476,17 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
     if (tipoEntrega === 'DELIVERY' && !direccion.trim() && !gpsCliente) {
       return mostrarAviso('Falta dirección', 'Usa tu ubicación GPS actual o escribe tu dirección de entrega.');
     }
-    if ((metodoPago === 'Yape' || metodoPago === 'Plin') && !comprobanteUrl) {
-      return mostrarAviso('Falta captura de pago', `Por favor adjunta la captura de transferencia ${metodoPago} antes de realizar el pedido.`);
-    }
+      const esPagoDigital = metodoPago === 'Yape' || metodoPago === 'Plin' || metodoPago === 'Yape + Efectivo';
+  if (esPagoDigital && !comprobanteUrl) {
+    return mostrarAviso('Falta captura de pago', `Por favor adjunta la captura de transferencia ${metodoPago} antes de confirmar.`);
+  }
+  if ((metodoPago === 'Yape' || metodoPago === 'Plin') && alertaVerifPago) {
+    return mostrarAviso(
+      '🚨 Monto incompleto',
+      `${alertaVerifPago}\n\nSi vas a pagar una parte por Yape/Plin y el resto en efectivo, cambia el método de pago a "Yape + Efectivo".`
+    );
+  }
+    
     setCargando(true);
     try {
       const textoDir = `${direccion.trim()}${distrito.trim() ? ' - ' + distrito.trim() : ''}`.trim();
@@ -1163,11 +1171,12 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
 
                 <Text style={styles.titulo}>Método de pago</Text>
                 <View style={styles.tarjetaPedido}>
-                  {[
-                    { id: 'Yape', bg: '#742284', tag: 'yape', label: 'Yape' },
-                    { id: 'Plin', bg: '#00D2E3', tag: 'plin', label: 'Plin' },
-                    { id: 'Efectivo', bg: '#0D9488', tag: '💵', label: 'Efectivo' }
-                  ].map(mp => {
+                                  {[
+                { id: 'Yape', bg: '#742284', tag: 'Yape', label: 'Yape' },
+                { id: 'Plin', bg: '#00D2E3', tag: 'Plin', label: 'Plin' },
+                { id: 'Efectivo', bg: '#D97706', tag: '💵', label: 'Efectivo' },
+                { id: 'Yape + Efectivo', bg: '#742284', tag: 'Y+💵', label: 'Yape + Efectivo' }
+              ].map(mp => {
                     const sel = metodoPago === mp.id;
                     return (
                       <TouchableOpacity
@@ -1213,7 +1222,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                   </View>
                 )}
 
-                  {(metodoPago === 'Yape' || metodoPago === 'Plin') && (
+                  {(metodoPago === 'Yape' || metodoPago === 'Plin' || metodoPago === 'Yape + Efectivo') && (
                     <View style={{ marginTop: 10, alignItems: 'center', width: '100%' }}>
                       <Text style={{ color: DORADO, fontWeight: '800', fontSize: 12, marginBottom: 4 }}>Titular: {cfgPagos.titularLimpio || 'Club Sazón'}</Text>
                       {!!(metodoPago === 'Yape' ? cfgPagos.qr_yape : cfgPagos.qr_plin) && (
@@ -1226,7 +1235,8 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                           setSubiendoComp(true);
                           try {
                             const url = await subirImagenGaleria();
-                            if (url) { setComprobanteUrl(url); const chk = await verificarCapturaMonto(url, totalFinal, 'pago'); if (chk) setAlertaVerifPago(chk); mostrarAviso('Comprobante listo', chk || 'Captura adjuntada al pedido.'); }
+                            if (url) { setComprobanteUrl(url); const chk = await verificarCapturaMonto(url, totalFinal, 'pago'); setAlertaVerifPago(chk || ''); mostrarAviso('Comprobante listo', chk || 'Captura adjuntada al pedido.'); }
+
                           } catch (e) { mostrarAviso('Error', e.message); } finally { setSubiendoComp(false); }
                         }}
                       >
