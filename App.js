@@ -232,8 +232,6 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       return 'No se pudo verificar la captura. Asegúrate de subir un comprobante nítido de Yape o Plin.';
     }
   };
-
-  };
   
   const [cargando, setCargando] = useState(false);
   const puertaAvisadaRef = useRef({});
