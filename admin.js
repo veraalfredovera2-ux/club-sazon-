@@ -2157,18 +2157,12 @@ const [modalInfo, setModalInfo] = useState(null);
                 if (cfg.local_lat && cfg.local_lng) {
                   const sbUrl = ['https:', '', 'prijxtrlryvhafwovkjg.supabase.co', 'rest', 'v1'].join('/');
                   const sbKey = 'sb_publishable_5hv2V3097gM4ZH08cI3o_Q_05WkzHds';
-                                    const sucId = (sucursalFiltroPed && sucursalFiltroPed !== 'todas') ? Number(sucursalFiltroPed) : (Number(cfg.id) || 1);
-                  await fetch(`${sbUrl}/configuracion_pagos`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      apikey: sbKey,
-                      Authorization: `Bearer ${sbKey}`,
-                      Prefer: 'resolution=merge-duplicates'
-                    },
-                    body: JSON.stringify({ id: sucId, local_lat: Number(cfg.local_lat), local_lng: Number(cfg.local_lng) })
+                                                      const sucId = (sucursalFiltroPed && sucursalFiltroPed !== 'todas') ? Number(sucursalFiltroPed) : (Number(cfg.id) || 1);
+                  await fetch(`${sbUrl}/sucursales?id=eq.${sucId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+                    body: JSON.stringify({ latitud: Number(cfg.local_lat), longitud: Number(cfg.local_lng) })
                   });
-
                 }
                 await recargar();
               } catch (_) {}
