@@ -2161,7 +2161,7 @@ const [modalInfo, setModalInfo] = useState(null);
                   body: JSON.stringify({ local_lat: Number(cfg.local_lat), local_lng: Number(cfg.local_lng) })
                 });
               }
-             mostrarAviso('✅ Configuración guardada', 'Ubicación GPS y parámetros actualizados.');
+             abrirAviso('✅ Configuración guardada', 'Ubicación GPS y parámetros actualizados.');
               await recargar();
             }}>
 
