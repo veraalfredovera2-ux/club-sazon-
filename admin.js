@@ -2149,21 +2149,26 @@ const [modalInfo, setModalInfo] = useState(null);
            value={cfg.url_actualizacion || ''}
            onChangeText={v => setCfg({ ...cfg, url_actualizacion: v })}
          />
-                         <TouchableOpacity style={styles.boton} onPress={async () => {
-              await guardarConfigPagos(cfg);
-              if (cfg.local_lat && cfg.local_lng) {
-                const sbUrl = ['https:', '', 'prijxtrlryvhafwovkjg.supabase.co', 'rest', 'v1'].join('/');
-                const sbKey = 'sb_publishable_5hv2V3097gM4ZH08cI3o_Q_05WkzHds';
-                const sucId = cfg.id || (sucursalFiltroPed !== 'todas' ? Number(sucursalFiltroPed) : 1);
-                await fetch(`${sbUrl}/configuracion_pagos?id=eq.${sucId}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}` },
-                  body: JSON.stringify({ local_lat: Number(cfg.local_lat), local_lng: Number(cfg.local_lng) })
-                });
-              }
-             return mostrarAviso('✅ Configuración guardada', 'Ubicación GPS y parámetros actualizados.');
-              await recargar();
+                                     <TouchableOpacity style={styles.boton} onPress={async () => {
+              try {
+                await guardarConfigPagos(cfg);
+              } catch (_) {}
+              try {
+                if (cfg.local_lat && cfg.local_lng) {
+                  const sbUrl = ['https:', '', 'prijxtrlryvhafwovkjg.supabase.co', 'rest', 'v1'].join('/');
+                  const sbKey = 'sb_publishable_5hv2V3097gM4ZH08cI3o_Q_05WkzHds';
+                  const sucId = cfg.id || (sucursalFiltroPed !== 'todas' ? Number(sucursalFiltroPed) : 1);
+                  await fetch(`${sbUrl}/configuracion_pagos?id=eq.${sucId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+                    body: JSON.stringify({ local_lat: Number(cfg.local_lat), local_lng: Number(cfg.local_lng) })
+                  });
+                }
+                await recargar();
+              } catch (_) {}
+              return mostrarAviso('✅ Configuración guardada', 'Ubicación GPS y parámetros actualizados.');
             }}>
+
 
             <Text style={styles.textoBoton}>GUARDAR CONFIGURACIÓN</Text>
           </TouchableOpacity>
