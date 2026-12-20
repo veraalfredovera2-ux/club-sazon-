@@ -259,7 +259,6 @@ export async function ingresarUsuario({ telefono, password }) {
 export async function actualizarFotoPerfilNube(usuarioId, fotoUrl) {
   return apiSupabase(`perfiles?id=eq.${usuarioId}`, 'PATCH', { foto_url: fotoUrl });
 }
-
 export async function obtenerCatalogo(soloDisponibles = true) {
   const filtro = soloDisponibles ? '&disponible=eq.true' : '';
   const res = await apiSupabase(`productos?select=*${filtro}&order=nombre.asc`);
