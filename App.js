@@ -139,15 +139,17 @@ export default function App() {
   const [msgsChatCli, setMsgsChatCli] = useState([]);
   const [txtChatCli, setTxtChatCli] = useState('');
   const [enviandoChatCli, setEnviandoChatCli] = useState(false);
-
   const cargarMsgsCli = async (pedId) => {
-    if (!pedId) return;
+    if (!pedId || !SUPABASE_URL) return;
     try {
-      const res = await apiSupabase(`mensajes_pedido?pedido_id=eq.${pedId}&order=creado_en.asc`);
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/mensajes_pedido?pedido_id=eq.${pedId}&order=creado_en.asc`, {
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+      });
+      const res = await r.json();
       if (Array.isArray(res)) setMsgsChatCli(res);
     } catch (e) {}
   };
-
+  
   useEffect(() => {
     const pedActivo = chatPedidoCli || (datosCli?.pedidos || []).find(
       (p) => p.estado !== 'Completado' && p.estado !== 'Cancelado' && (p.rider_nombre || p.tipo_entrega === 'DELIVERY')
@@ -199,17 +201,26 @@ export default function App() {
       if (ws) try { ws.close(); } catch (e) {}
     };
   }, [chatPedidoCli?.id, datosCli?.pedidos?.length]);
-
   const enviarMsgCli = async (textoOverride) => {
     const msg = String(textoOverride ?? txtChatCli).trim();
-    if (!msg || !chatPedidoCli?.id || enviandoChatCli) return;
+    if (!msg || !chatPedidoCli?.id || enviandoChatCli || !SUPABASE_URL) return;
     setEnviandoChatCli(true);
     try {
-      const creado = await apiSupabase('mensajes_pedido', 'POST', {
-        pedido_id: chatPedidoCli.id,
-        emisor: 'cliente',
-        texto: msg
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/mensajes_pedido`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation'
+        },
+        body: JSON.stringify({
+          pedido_id: chatPedidoCli.id,
+          emisor: 'cliente',
+          texto: msg
+        })
       });
+      const creado = await r.json();
       if (!textoOverride) setTxtChatCli('');
       if (Array.isArray(creado) && creado[0]) {
         setMsgsChatCli((prev) => (prev.some((m) => m.id === creado[0].id) ? prev : [...prev, creado[0]]));
