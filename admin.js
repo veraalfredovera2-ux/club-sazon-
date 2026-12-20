@@ -83,7 +83,39 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [cargandoCierre, setCargandoCierre] = useState(false);
   const [fechaCierre, setFechaCierre] = useState(new Date().toISOString().split('T')[0]);
   const [historialCierres, setHistorialCierres] = useState([]);
-  
+    const [montoInicial, setMontoInicial] = useState('0');
+  const [guardandoCierre, setGuardandoCierre] = useState(false);
+  const [cierreGuardadoHoy, setCierreGuardadoHoy] = useState(null);
+  const [observacionesCierre, setObservacionesCierre] = useState('');
+  const [movsPersonal, setMovsPersonal] = useState([]);
+
+  useEffect(() => {
+    const cargarDatosCierre = async () => {
+      try {
+        const [rMovs, rCierres] = await Promise.all([
+          fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal?select=*`, {
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+          }),
+          fetch(`${SUPABASE_URL}/rest/v1/cierres_caja?sucursal_id=eq.${sucursalCierre}&fecha=eq.${fechaCierre}`, {
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+          })
+        ]);
+        const dMovs = await rMovs.json();
+        const dCierres = await rCierres.json();
+        if (Array.isArray(dMovs)) setMovsPersonal(dMovs);
+        if (Array.isArray(dCierres) && dCierres.length > 0) {
+          setCierreGuardadoHoy(dCierres[0]);
+          setMontoInicial(String(dCierres[0].monto_inicial ?? '0'));
+          setEfectivoContado(String(dCierres[0].efectivo_real_contado ?? ''));
+          setObservacionesCierre(String(dCierres[0].observaciones ?? ''));
+        } else {
+          setCierreGuardadoHoy(null);
+        }
+      } catch (e) {}
+    };
+    cargarDatosCierre();
+  }, [sucursalCierre, fechaCierre]);
+
   const toggleComisionesDelivery = async (sucId, activo) => {
     setCargandoSwitchCom(sucId);
     try {
