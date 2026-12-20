@@ -139,6 +139,7 @@ export default function App() {
   const [msgsChatCli, setMsgsChatCli] = useState([]);
   const [txtChatCli, setTxtChatCli] = useState('');
   const [enviandoChatCli, setEnviandoChatCli] = useState(false);
+    const [leidoChatCliTs, setLeidoChatCliTs] = useState(0);
   const cargarMsgsCli = async (pedId) => {
     if (!pedId || !SUPABASE_URL) return;
     try {
@@ -1633,29 +1634,40 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                         </Text>
                       )}
                       <Text style={styles.totalPedidoTexto}>Total: S/ {Number(p.total).toFixed(2)} ({p.metodo_pago})</Text>
-            {p.estado !== 'Completado' && p.estado !== 'Cancelado' && (p.rider_nombre || p.tipo_entrega === 'DELIVERY') && (
-              <TouchableOpacity
-                onPress={() => { setMsgsChatCli([]); setChatPedidoCli(p); }}
-                style={{
-                  backgroundColor: '#1E293B',
-                  borderWidth: 1.5,
-                  borderColor: DORADO,
-                  borderRadius: 12,
-                  paddingVertical: 11,
-                  paddingHorizontal: 14,
-                  marginTop: 10,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8
-                }}
-              >
-                <Text style={{ fontSize: 16 }}>💬</Text>
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                  Chat con el repartidor {p.rider_nombre ? `(${p.rider_nombre})` : ''}
-                </Text>
-              </TouchableOpacity>
-            )}
+                        {p.estado !== 'Completado' && p.estado !== 'Cancelado' && (p.rider_nombre || p.tipo_entrega === 'DELIVERY') && (() => {
+              const noLeidosCli = !chatPedidoCli
+                ? msgsChatCli.filter((m) => String(m.emisor || '').toLowerCase() !== 'cliente' && new Date(m.creado_en || 0).getTime() > leidoChatCliTs).length
+                : 0;
+              return (
+                <TouchableOpacity
+                  onPress={() => { setLeidoChatCliTs(Date.now()); setMsgsChatCli([]); setChatPedidoCli(p); }}
+                  style={{
+                    backgroundColor: '#1E293B',
+                    borderWidth: 1.5,
+                    borderColor: noLeidosCli > 0 ? '#EF4444' : DORADO,
+                    borderRadius: 12,
+                    paddingVertical: 11,
+                    paddingHorizontal: 14,
+                    marginTop: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8
+                  }}
+                >
+                  <Text style={{ fontSize: 16 }}>💬</Text>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                    Chat con el repartidor {p.rider_nombre ? `(${p.rider_nombre})` : ''}
+                  </Text>
+                  {noLeidosCli > 0 && (
+                    <View style={{ backgroundColor: '#EF4444', minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>{noLeidosCli}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })()}
+
                       {p.recibido_cliente && (
                         <View style={{ backgroundColor: '#0E2417', borderWidth: 1, borderColor: '#16A34A', borderRadius: 10, padding: 8, marginTop: 8 }}>
                           <Text style={{ color: '#86EFAC', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
