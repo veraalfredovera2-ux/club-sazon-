@@ -14,7 +14,6 @@ import { iniciarOneSignalWeb, pedirPermisoPushWeb, mostrarNotificacionLocalNativ
 import {
   SUPABASE_URL, SUPABASE_KEY, apiSupabase,
   categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
-  categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
   obtenerDatosCliente, obtenerPedidosAdmin, registrarUsuario, ingresarUsuario, actualizarFotoPerfilNube,
   crearNuevoPedido, actualizarEstadoPedidoAdmin, confirmarRecepcionYDarPuntos, cancelarPedidoYDescontar,
   canjearRecompensaCliente, subirImagenGaleria, verificarEstadoLocalPeru, obtenerHoraPeru, estaDentroRangoMinutos, cargarSucursales
