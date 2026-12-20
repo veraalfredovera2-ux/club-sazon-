@@ -76,6 +76,29 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
     const [comisionesActivas, setComisionesActivas] = useState({});
   const [vistaHistorial, setVistaHistorial] = useState('ventas');
   const [cargandoSwitchCom, setCargandoSwitchCom] = useState(null);
+    const [sucursalCierre, setSucursalCierre] = useState('1');
+  const [modalCierreCaja, setModalCierreCaja] = useState(false);
+  const [efectivoContado, setEfectivoContado] = useState('');
+  const [observacionCierre, setObservacionCierre] = useState('');
+  const [cargandoCierre, setCargandoCierre] = useState(false);
+
+  const toggleComisionesDelivery = async (sucId, activo) => {
+    setCargandoSwitchCom(sucId);
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/sucursales?id=eq.${sucId}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ comisiones_delivery: activo })
+      });
+      setComisionesActivas((prev) => ({ ...prev, [sucId]: activo }));
+    } catch (e) {} finally {
+      setCargandoSwitchCom(null);
+    }
+  };
   
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
