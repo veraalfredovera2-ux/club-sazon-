@@ -12,6 +12,8 @@ import { VistaAdmin } from './admin';
 import { VistaRider } from './rider';
 import { iniciarOneSignalWeb, pedirPermisoPushWeb, mostrarNotificacionLocalNativa } from './push';
 import {
+  SUPABASE_URL, SUPABASE_KEY, apiSupabase,
+  categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
   categorias, obtenerCatalogo, obtenerPromociones, obtenerRecompensas, obtenerConfigPagos,
   obtenerDatosCliente, obtenerPedidosAdmin, registrarUsuario, ingresarUsuario, actualizarFotoPerfilNube,
   crearNuevoPedido, actualizarEstadoPedidoAdmin, confirmarRecepcionYDarPuntos, cancelarPedidoYDescontar,
@@ -134,6 +136,92 @@ export default function App() {
     categorias_lista: categorias.filter(c => c !== 'Todas')
   });
   const [datosCli, setDatosCli] = useState({ puntos: 0, historial: [], pedidos: [], canjes: [] });
+    const [chatPedidoCli, setChatPedidoCli] = useState(null);
+  const [msgsChatCli, setMsgsChatCli] = useState([]);
+  const [txtChatCli, setTxtChatCli] = useState('');
+  const [enviandoChatCli, setEnviandoChatCli] = useState(false);
+
+  const cargarMsgsCli = async (pedId) => {
+    if (!pedId) return;
+    try {
+      const res = await apiSupabase(`mensajes_pedido?pedido_id=eq.${pedId}&order=creado_en.asc`);
+      if (Array.isArray(res)) setMsgsChatCli(res);
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    const pedActivo = chatPedidoCli || (datosCli?.pedidos || []).find(
+      (p) => p.estado !== 'Completado' && p.estado !== 'Cancelado' && (p.rider_nombre || p.tipo_entrega === 'DELIVERY')
+    );
+    if (!pedActivo?.id) return;
+
+    cargarMsgsCli(pedActivo.id);
+
+    let ws = null;
+    let hb = null;
+    try {
+      const wsHost = SUPABASE_URL.replace('https://', 'wss://') + `/realtime/v1/websocket?apikey=${SUPABASE_KEY}&vsn=1.0.0`;
+      ws = new WebSocket(wsHost);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          topic: `realtime:public:mensajes_pedido:pedido_id=eq.${pedActivo.id}`,
+          event: 'phx_join',
+          payload: {
+            config: {
+              postgres_changes: [{ event: 'INSERT', schema: 'public', table: 'mensajes_pedido', filter: `pedido_id=eq.${pedActivo.id}` }]
+            }
+          },
+          ref: '1'
+        }));
+        hb = setInterval(() => {
+          if (ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb' }));
+          }
+        }, 25000);
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          const nuevo = data?.payload?.data?.record || data?.payload?.record;
+          if (nuevo && Number(nuevo.pedido_id) === Number(pedActivo.id)) {
+            setMsgsChatCli((prev) => (prev.some((m) => m.id === nuevo.id) ? prev : [...prev, nuevo]));
+            if (String(nuevo.emisor || '').toLowerCase() !== 'cliente' && !chatPedidoCli) {
+              setChatPedidoCli(pedActivo);
+            }
+          }
+        } catch (e) {}
+      };
+    } catch (e) {}
+
+    const respaldo = setInterval(() => cargarMsgsCli(pedActivo.id), 10000);
+    return () => {
+      clearInterval(respaldo);
+      if (hb) clearInterval(hb);
+      if (ws) try { ws.close(); } catch (e) {}
+    };
+  }, [chatPedidoCli?.id, datosCli?.pedidos?.length]);
+
+  const enviarMsgCli = async (textoOverride) => {
+    const msg = String(textoOverride ?? txtChatCli).trim();
+    if (!msg || !chatPedidoCli?.id || enviandoChatCli) return;
+    setEnviandoChatCli(true);
+    try {
+      const creado = await apiSupabase('mensajes_pedido', 'POST', {
+        pedido_id: chatPedidoCli.id,
+        emisor: 'cliente',
+        texto: msg
+      });
+      if (!textoOverride) setTxtChatCli('');
+      if (Array.isArray(creado) && creado[0]) {
+        setMsgsChatCli((prev) => (prev.some((m) => m.id === creado[0].id) ? prev : [...prev, creado[0]]));
+      } else {
+        await cargarMsgsCli(chatPedidoCli.id);
+      }
+    } catch (e) {} finally {
+      setEnviandoChatCli(false);
+    }
+  };
+
   const VERSION_LOCAL_APP = '1.0.0';
 const [sucursales, setSucursales] = useState([{ id: 1, nombre: 'Sede Principal', direccion: '', activa: true }]);
 const [sucursalActiva, setSucursalActiva] = useState({ id: 1, nombre: 'Sede Principal', direccion: '', activa: true });
@@ -1535,7 +1623,29 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                         </Text>
                       )}
                       <Text style={styles.totalPedidoTexto}>Total: S/ {Number(p.total).toFixed(2)} ({p.metodo_pago})</Text>
-
+            {p.estado !== 'Completado' && p.estado !== 'Cancelado' && (p.rider_nombre || p.tipo_entrega === 'DELIVERY') && (
+              <TouchableOpacity
+                onPress={() => { setMsgsChatCli([]); setChatPedidoCli(p); }}
+                style={{
+                  backgroundColor: '#1E293B',
+                  borderWidth: 1.5,
+                  borderColor: DORADO,
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  marginTop: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8
+                }}
+              >
+                <Text style={{ fontSize: 16 }}>💬</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                  Chat con el repartidor {p.rider_nombre ? `(${p.rider_nombre})` : ''}
+                </Text>
+              </TouchableOpacity>
+            )}
                       {p.recibido_cliente && (
                         <View style={{ backgroundColor: '#0E2417', borderWidth: 1, borderColor: '#16A34A', borderRadius: 10, padding: 8, marginTop: 8 }}>
                           <Text style={{ color: '#86EFAC', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
@@ -1669,6 +1779,97 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         )}
       </ScrollView>
       <BarraInferiorCliente vistaActual={vista} cambiarVista={setVista} />
+                <Modal visible={Boolean(chatPedidoCli)} animationType="slide" transparent onRequestClose={() => setChatPedidoCli(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#12151C', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1.5, borderColor: DORADO, height: '78%', padding: 16 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#262C3A' }}>
+              <View>
+                <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>
+                  🛵 Chat con {chatPedidoCli?.rider_nombre || 'tu repartidor'}
+                </Text>
+                <Text style={{ color: '#9CA3AF', fontSize: 11 }}>
+                  Pedido #{chatPedidoCli?.numero_pedido}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setChatPedidoCli(null)}
+                style={{ backgroundColor: '#1E293B', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#334155' }}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>✕ Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ flex: 1, marginVertical: 12 }} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+              {msgsChatCli.length === 0 ? (
+                <Text style={{ color: '#9CA3AF', fontSize: 12, textAlign: 'center', marginTop: 30 }}>
+                  Aún no hay mensajes. Escribe al repartidor si necesitas darle alguna indicación.
+                </Text>
+              ) : (
+                msgsChatCli.map((m, idx) => {
+                  const esCliente = String(m.emisor || '').toLowerCase() === 'cliente';
+                  return (
+                    <View
+                      key={m.id || idx}
+                      style={{
+                        alignSelf: esCliente ? 'flex-end' : 'flex-start',
+                        backgroundColor: esCliente ? '#166534' : '#1E293B',
+                        borderWidth: 1,
+                        borderColor: esCliente ? '#22C55E' : '#334155',
+                        borderRadius: 14,
+                        paddingHorizontal: 14,
+                        paddingVertical: 9,
+                        maxWidth: '82%'
+                      }}
+                    >
+                      {!esCliente && (
+                        <Text style={{ color: DORADO, fontSize: 10, fontWeight: '900', marginBottom: 2 }}>
+                          🛵 Repartidor
+                        </Text>
+                      )}
+                      <Text style={{ color: '#FFFFFF', fontSize: 14 }}>{m.texto}</Text>
+                      {m.creado_en && (
+                        <Text style={{ color: '#9CA3AF', fontSize: 9, textAlign: 'right', marginTop: 4 }}>
+                          {new Date(m.creado_en).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {['Ya bajo', 'Estoy en la puerta', 'Toca el timbre', 'Muchas gracias'].map((rap) => (
+                  <TouchableOpacity
+                    key={rap}
+                    onPress={() => enviarMsgCli(rap)}
+                    style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#22C55E', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 }}
+                  >
+                    <Text style={{ color: '#A7F3D0', fontSize: 11, fontWeight: '800' }}>{rap}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                value={txtChatCli}
+                onChangeText={setTxtChatCli}
+                placeholder="Escribe un mensaje al repartidor..."
+                placeholderTextColor="#6B7280"
+                style={{ flex: 1, backgroundColor: '#181C24', color: '#FFFFFF', borderWidth: 1, borderColor: '#334155', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14 }}
+              />
+              <TouchableOpacity
+                onPress={() => enviarMsgCli()}
+                style={{ backgroundColor: DORADO, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14 }}
+              >
+                <Text style={{ color: '#000000', fontWeight: '900', fontSize: 13 }}>Enviar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
               }
