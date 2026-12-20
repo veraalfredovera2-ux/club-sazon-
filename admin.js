@@ -75,6 +75,7 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
     const [modalCapturaUrl, setModalCapturaUrl] = useState(null);
     const [comisionesActivas, setComisionesActivas] = useState({});
   const [vistaHistorial, setVistaHistorial] = useState('ventas');
+  const [cargandoSwitchCom, setCargandoSwitchCom] = useState(null);
   
   useEffect(() => {
     AsyncStorage.getItem('cs_admin_sucursal_ped')
