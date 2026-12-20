@@ -81,7 +81,9 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [efectivoContado, setEfectivoContado] = useState('');
   const [observacionCierre, setObservacionCierre] = useState('');
   const [cargandoCierre, setCargandoCierre] = useState(false);
-
+  const [fechaCierre, setFechaCierre] = useState(new Date().toISOString().split('T')[0]);
+  const [historialCierres, setHistorialCierres] = useState([]);
+  
   const toggleComisionesDelivery = async (sucId, activo) => {
     setCargandoSwitchCom(sucId);
     try {
