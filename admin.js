@@ -87,7 +87,6 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [guardandoCierre, setGuardandoCierre] = useState(false);
   const [cierreGuardadoHoy, setCierreGuardadoHoy] = useState(null);
   const [observacionesCierre, setObservacionesCierre] = useState('');
-  const [movsPersonal, setMovsPersonal] = useState([]);
 
   useEffect(() => {
     const cargarDatosCierre = async () => {
