@@ -1988,6 +1988,48 @@ const [modalInfo, setModalInfo] = useState(null);
     <TextInput style={styles.campo} placeholder="WhatsApp del local (ej: 51999888777)" placeholderTextColor="#6B7280" value={editandoSucursal.telefono_whatsapp} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, telefono_whatsapp: v })} />
     <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.yape} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, yape: v })} />
     <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.plin} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, plin: v })} />
+                <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
+                  {sucursalDetalle.latitud && sucursalDetalle.longitud
+                    ? `✅ GPS del local fijado: ${Number(sucursalDetalle.latitud).toFixed(5)}, ${Number(sucursalDetalle.longitud).toFixed(5)}`
+                    : '⚠️ Este local aún no tiene coordenadas GPS fijadas'}
+                </Text>
+                <TouchableOpacity
+                  style={{ backgroundColor: '#1E293B', borderWidth: 1.5, borderColor: DORADO, borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
+                  onPress={() => {
+                    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                      return mostrarAviso('GPS no disponible', 'Activa los permisos de ubicación en tu navegador o dispositivo.');
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                      async (pos) => {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        try {
+                          await fetch(`${SUPABASE_URL}/rest/v1/sucursales?id=eq.${sucursalDetalle.id}`, {
+                            method: 'PATCH',
+                            headers: {
+                              apikey: SUPABASE_KEY,
+                              Authorization: `Bearer ${SUPABASE_KEY}`,
+                              'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ latitud: lat, longitud: lng })
+                          });
+                          setSucursalDetalle({ ...sucursalDetalle, latitud: lat, longitud: lng });
+                          await cargarTablas();
+                          mostrarAviso('📍 Ubicación guardada', `Coordenadas GPS del local actualizadas (${lat.toFixed(5)}, ${lng.toFixed(5)}).`);
+                        } catch (e) {
+                          mostrarAviso('Error', 'No se pudo guardar la ubicación GPS.');
+                        }
+                      },
+                      () => mostrarAviso('Permiso requerido', 'Permite el acceso a tu ubicación GPS para fijar el local.'),
+                      { enableHighAccuracy: true, timeout: 10000 }
+                    );
+                  }}
+                >
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>📍 UBICACIÓN ACTUAL DEL LOCAL</Text>
+                </TouchableOpacity>
+              </View>
+
     <TouchableOpacity
       style={[styles.boton, { backgroundColor: '#16A34A' }]}
       onPress={async () => {
