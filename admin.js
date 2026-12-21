@@ -956,7 +956,7 @@ const [modalInfo, setModalInfo] = useState(null);
         };
                             return (
           <View>
-                                          {sucursalesAdmin.length > 0 && (
+                      {!sucursalTablet && sucursalesAdmin.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => cambiarSucursalFiltroPed('todas')}
