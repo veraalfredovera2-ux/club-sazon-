@@ -972,7 +972,7 @@ const [modalInfo, setModalInfo] = useState(null);
           mes_pasado: { titulo: 'Mes pasado', lista: pMesPas },
           cancelados: { titulo: 'Cancelados', lista: pCancelados }
         };
-        const infoP = mapaP[periodoPedidos] || mapaP.activos;
+        const infoP = mapaP[periodoPedido] || mapaP.activos;
 
         const siguientePaso = (st) => {
           if (st === 'Pendiente') return { next: 'Aceptado', texto: '✅ ACEPTAR PEDIDO', color: '#16A34A' };
