@@ -126,10 +126,21 @@ export function PantallaBienvenida({ irALogin, irARegistro }) {
     </ScrollView>
   );
 }
-export function PantallaLogin({ onIngresar, irARegistro, irARecuperar, irABienvenida, cargando }) {
+export function PantallaLogin({ alIngresar, irARegistro, irARecuperar, irABienvenida, abrirTablet, cargando }) {
   const [telefono, setTelefono] = useState('');
   const [password, setPassword] = useState('');
   const [verClave, setVerClave] = useState(false);
+  const [toquesLogo, setToquesLogo] = useState(0);
+
+  const tocarLogoSecreto = () => {
+    const next = toquesLogo + 1;
+    if (next >= 5) {
+      setToquesLogo(0);
+      if (abrirTablet) abrirTablet();
+    } else {
+      setToquesLogo(next);
+    }
+  };
 
   return (
     <ScrollView style={styles.pantallaCompleta} contentContainerStyle={{ padding: 22, paddingTop: 28 }}>
@@ -138,7 +149,10 @@ export function PantallaLogin({ onIngresar, irARegistro, irARecuperar, irABienve
           <Text style={{ color: '#9CA3AF', fontSize: 13, fontWeight: '800' }}>← Volver</Text>
         </TouchableOpacity>
       )}
-      <Image source={LOGO} style={styles.logoRedondo} />
+      <TouchableOpacity activeOpacity={0.9} onPress={tocarLogoSecreto} style={{ alignSelf: 'center' }}>
+        <Image source={LOGO} style={styles.logoRedondo} />
+      </TouchableOpacity>
+
       <Text style={styles.tituloPrincipal}>Iniciar sesión</Text>
       <Text style={styles.subtitulo}>Ingresa tus datos para acceder a tu cuenta</Text>
 
