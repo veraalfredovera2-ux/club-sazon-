@@ -182,9 +182,8 @@ export function PantallaLogin({ alIngresar, irARegistro, irARecuperar, irABienve
           <Text style={{ color: '#9CA3AF', fontSize: 13 }}>{verClave ? '🙈' : '👁️'}</Text>
         </TouchableOpacity>
       </View>
-
-      <TouchableOpacity style={styles.boton} onPress={() => onIngresar({ telefono, password })} disabled={cargando}>
-        <Text style={styles.textoBoton}>{cargando ? 'Ingresando...' : 'Iniciar sesión'}</Text>
+      <TouchableOpacity style={styles.boton} onPress={() => alIngresar({ telefono: telefono.trim(), password })}>
+        <Text style={styles.textoBoton}>Iniciar sesión</Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={irARegistro} style={{ marginTop: 18, alignItems: 'center' }}>
