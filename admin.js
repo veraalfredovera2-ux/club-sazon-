@@ -494,11 +494,9 @@ const [modalInfo, setModalInfo] = useState(null);
                   </TouchableOpacity>
                 )
               )}
-            </View>
-
+             </View> 
           </View>
         </View>
-      </View>
 
       {sec === 'inicio' && (
         <View>
