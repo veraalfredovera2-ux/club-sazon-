@@ -143,7 +143,7 @@ export function PantallaLogin({ alIngresar, irARegistro, irARecuperar, irABienve
   };
 
   return (
-    <ScrollView style={styles.pantallaCompleta} contentContainerStyle={{ padding: 22, paddingTop: 28 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.pantallaCompleta} contentContainerStyle={{ padding: 22, paddingTop: 28 }}>
       {irABienvenida && (
         <TouchableOpacity onPress={irABienvenida} style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
           <Text style={{ color: '#9CA3AF', fontSize: 13, fontWeight: '800' }}>← Volver</Text>
