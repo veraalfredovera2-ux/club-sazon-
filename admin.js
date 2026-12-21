@@ -410,18 +410,19 @@ const [modalInfo, setModalInfo] = useState(null);
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingBottom: 110 }]}>
       {imgPreview && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.92)', zIndex: 999, justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.92)', zIndex: 99, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
           <Image source={{ uri: imgPreview }} style={{ width: '100%', height: 420, borderRadius: 16, resizeMode: 'contain' }} />
           <TouchableOpacity style={[styles.boton, { marginTop: 16, paddingHorizontal: 28 }]} onPress={() => setImgPreview(null)}>
             <Text style={styles.textoBoton}>CERRAR COMPROBANTE</Text>
           </TouchableOpacity>
         </View>
       )}
-            <Modal visible={Boolean(modalConfirm)} transparent animationType="fade" onRequestClose={() => setModalConfirm(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', alignItems: 'center', padding: 18 }}>
-          {modalConfirm && (
+
+      {Boolean(modalConfirm) && (
+        <Modal visible={true} transparent animationType="fade" onRequestClose={() => setModalConfirm(null)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
             <View style={{ width: '100%', maxWidth: 360, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -449,13 +450,13 @@ const [modalInfo, setModalInfo] = useState(null);
                 </TouchableOpacity>
               </View>
             </View>
-          )}
-        </View>
-      </Modal>
+          </View>
+        </Modal>
+      )}
 
-      <Modal visible={Boolean(modalInfo)} transparent animationType="fade" onRequestClose={() => setModalInfo(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', alignItems: 'center', padding: 18 }}>
-          {modalInfo && (
+      {Boolean(modalInfo) && (
+        <Modal visible={true} transparent animationType="fade" onRequestClose={() => setModalInfo(null)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
             <View style={{ width: '100%', maxWidth: 360, backgroundColor: TARJETA, borderRadius: 20, borderWidth: 2, borderColor: DORADO, padding: 20 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <View style={{ backgroundColor: ROJO, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -471,14 +472,15 @@ const [modalInfo, setModalInfo] = useState(null);
                 <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Entendido</Text>
               </TouchableOpacity>
             </View>
-          )}
-        </View>
-      </Modal>
-              <Modal visible={Boolean(modalCapturaUrl)} transparent animationType="fade" onRequestClose={() => setModalCapturaUrl(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center', padding: 14 }}>
-          {modalCapturaUrl && (
-            <View style={{ width: '100%', maxWidth: 420, backgroundColor: TARJETA, borderRadius: 16, borderWidth: 2, borderColor: DORADO, padding: 12 }}>
-              <Image source={{ uri: modalCapturaUrl }} style={{ width: '100%', height: 420, borderRadius: 10, backgroundColor: '#000' }} resizeMode="contain" />
+          </View>
+        </Modal>
+      )}
+
+      {Boolean(modalCapturaUrl) && (
+        <Modal visible={true} transparent animationType="fade" onRequestClose={() => setModalCapturaUrl(null)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+            <View style={{ width: '100%', maxWidth: 420, backgroundColor: TARJETA, borderRadius: 18, borderWidth: 1, borderColor: DORADO, padding: 14 }}>
+              <Image source={{ uri: modalCapturaUrl }} style={{ width: '100%', height: 420, borderRadius: 10, resizeMode: 'contain' }} />
               <TouchableOpacity
                 style={{ marginTop: 10, backgroundColor: ROJO, borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
                 onPress={() => setModalCapturaUrl(null)}
@@ -486,8 +488,10 @@ const [modalInfo, setModalInfo] = useState(null);
                 <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>✕ CERRAR CAPTURA</Text>
               </TouchableOpacity>
             </View>
-          )}
-        </View>
+          </View>
+        </Modal>
+      )}
+
       </Modal>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             
