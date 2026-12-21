@@ -741,8 +741,30 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         {pantallaAuth === 'bienvenida' && (
           <PantallaBienvenida irALogin={() => setPantallaAuth('login')} irARegistro={() => setPantallaAuth('registro')} />
         )}
-        {pantallaAuth === 'login' && (
+                {pantallaAuth === 'login' && (
           <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 10 }}>
+              <TouchableOpacity
+                onPress={async () => {
+                  setErrorTabPin('');
+                  setPinTabInput('');
+                  setModalTabletLogin(true);
+                  try {
+                    const r = await fetch(`${SUPABASE_URL}/rest/v1/sucursales?select=id,nombre,direccion,pin_recepcion&order=id.asc`, {
+                      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+                    });
+                    const lista = await r.json();
+                    if (Array.isArray(lista)) {
+                      setSucursalesListaTab(lista);
+                      if (lista.length > 0) setSucSelTab(lista[0]);
+                    }
+                  } catch (e) {}
+                }}
+                style={{ backgroundColor: '#181C24', borderWidth: 1.5, borderColor: DORADO, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14 }}
+              >
+                <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>📟 TABLET SUCURSAL</Text>
+              </TouchableOpacity>
+            </View>
             <PantallaLogin
               alIngresar={manejarLogin}
               irARegistro={() => setPantallaAuth('registro')}
@@ -750,28 +772,9 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
               irABienvenida={() => setPantallaAuth('bienvenida')}
               cargando={cargando}
             />
-            <TouchableOpacity
-              onPress={async () => {
-                setErrorTabPin('');
-                setPinTabInput('');
-                setModalTabletLogin(true);
-                try {
-                  const r = await fetch(`${SUPABASE_URL}/rest/v1/sucursales?select=id,nombre,direccion,pin_recepcion&order=id.asc`, {
-                    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-                  });
-                  const lista = await r.json();
-                  if (Array.isArray(lista)) {
-                    setSucursalesListaTab(lista);
-                    if (lista.length > 0) setSucSelTab(lista[0]);
-                  }
-                } catch (e) {}
-              }}
-              style={{ marginHorizontal: 20, marginBottom: 16, backgroundColor: '#181C24', borderWidth: 1.5, borderColor: DORADO, borderRadius: 14, paddingVertical: 13, alignItems: 'center' }}
-            >
-              <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>📟 TABLET RECEPCIÓN SUCURSAL</Text>
-            </TouchableOpacity>
           </View>
         )}
+
         {pantallaAuth === 'registro' && (
           <PantallaRegistro alRegistrar={manejarRegistro} irALogin={() => setPantallaAuth('login')} cargando={cargando} />
         )}
