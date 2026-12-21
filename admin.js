@@ -947,7 +947,12 @@ const [modalInfo, setModalInfo] = useState(null);
           return [...nuevosPend, ...enProceso, ...completados];
         };
 
-                const pActivos = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado'));
+                const esConRider = (p) => {
+          const st = String(p.estado || '').toLowerCase();
+          return st === 'en camino' || st === 'entregado' || Boolean(p.rider_id || p.rider_nombre);
+        };
+        const pActivos = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && !esConRider(p)));
+        const pConRider = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && esConRider(p)));
         const pHoy = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioHoyUtc));
         const pAyer = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc));
         const pEstaSem = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioSemanaUtc));
@@ -957,7 +962,8 @@ const [modalInfo, setModalInfo] = useState(null);
         const pCancelados = pedidosFiltradosSuc.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
 
         const mapaP = {
-          activos: { titulo: 'En curso', lista: pActivos },
+          activos: { titulo: 'En cocina (entrantes)', lista: pActivos },
+          con_rider: { titulo: 'Con Rider (en ruta / por liquidar)', lista: pConRider },
           hoy: { titulo: 'Hoy', lista: pHoy },
           ayer: { titulo: 'Ayer', lista: pAyer },
           esta_semana: { titulo: 'Esta semana', lista: pEstaSem },
@@ -966,15 +972,16 @@ const [modalInfo, setModalInfo] = useState(null);
           mes_pasado: { titulo: 'Mes pasado', lista: pMesPas },
           cancelados: { titulo: 'Cancelados', lista: pCancelados }
         };
-        const infoP = mapaP[periodoPedido] || mapaP.activos;
+        const infoP = mapaP[periodoPedidos] || mapaP.activos;
 
         const siguientePaso = (st) => {
           if (st === 'Pendiente') return { next: 'Aceptado', texto: '✅ ACEPTAR PEDIDO', color: '#16A34A' };
-          if (st === 'Aceptado') return { next: 'En preparación', texto: '🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
-          if (st === 'Preparando' || st === 'En preparación') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
-          if (st === 'Listo') return { next: 'Completado', texto: '🏁 COMPLETAR / ENTREGAR PEDIDO', color: '#16A34A' };
+          if (st === 'Aceptado') return { next: 'En preparación', texto: '👨‍🍳 MARCAR EN PREPARACIÓN', color: '#D97706' };
+          if (st === 'En preparación' || st === 'En preparacion') return { next: 'Listo', texto: '📦 MARCAR LISTO PARA ENTREGA', color: '#2563EB' };
+          if (st === 'Listo' || st === 'En camino' || st === 'Entregado') return { next: 'Completado', texto: '🏁 COMPLETAR / LIQUIDAR PEDIDO', color: '#16A34A' };
           return null;
         };
+
                             return (
           <View>
                       {!sucursalTablet && sucursalesAdmin.length > 0 && (
@@ -1017,16 +1024,18 @@ const [modalInfo, setModalInfo] = useState(null);
             )}
               
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-              {[
-                { id: 'activos', titulo: 'En curso (activos)', cant: pActivos.length },
-                { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
-                { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
-                { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
-                { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
-                { id: 'este_mes', titulo: 'Este mes', cant: pEsteMes.length },
-                { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length },
-                { id: 'cancelados', titulo: 'Cancelados / Devueltos', cant: pCancelados.length }
-              ].map(item => (
+                       {[
+              { id: 'activos', titulo: '🔥 En cocina (nuevos)', cant: pActivos.length },
+              { id: 'con_rider', titulo: '🛵 Con Rider (ruta)', cant: pConRider.length },
+              { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
+              { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
+              { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
+              { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
+              { id: 'este_mes', titulo: 'Este mes', cant: pEsteMes.length },
+              { id: 'mes_pasado', titulo: 'Mes pasado', cant: pMesPas.length },
+              { id: 'cancelados', titulo: 'Cancelados / Devueltos', cant: pCancelados.length }
+            ].map((item) => (
+
                 <TouchableOpacity key={item.id} onPress={() => setPeriodoPedido(item.id)} style={{ width: '48%', backgroundColor: periodoPedido === item.id ? '#1E1A10' : TARJETA, borderWidth: 1.5, borderColor: periodoPedido === item.id ? (item.id === 'cancelados' ? ROJO : DORADO) : BORDE, borderRadius: 12, padding: 10 }}>
                   <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800' }}>{item.titulo}</Text>
                   <Text style={{ color: item.id === 'cancelados' ? '#FCA5A5' : DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>{item.cant} pedidos</Text>
