@@ -116,6 +116,12 @@ export default function App() {
   const [pantallaAuth, setPantallaAuth] = useState('bienvenida');
   const [usuario, setUsuario] = useState(null);
   const [rol, setRol] = useState(null);
+    const [sucursalTablet, setSucursalTablet] = useState(null);
+  const [modalTabletLogin, setModalTabletLogin] = useState(false);
+  const [sucursalesListaTab, setSucursalesListaTab] = useState([]);
+  const [sucSelTab, setSucSelTab] = useState(null);
+  const [pinTabInput, setPinTabInput] = useState('');
+  const [errorTabPin, setErrorTabPin] = useState('');
   const [modoClienteRider, setModoClienteRider] = useState(true);
   const [fotoPerfil, setFotoPerfil] = useState(null);
   const [vista, setVista] = useState('inicio');
@@ -728,8 +734,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       }
     );
   }
-
-  if (!usuario) {
+  if (!usuario && !sucursalTablet) {
     return (
       <SafeAreaView style={styles.pantallaCompleta}>
         <VentanaAviso />
@@ -737,40 +742,136 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
           <PantallaBienvenida irALogin={() => setPantallaAuth('login')} irARegistro={() => setPantallaAuth('registro')} />
         )}
         {pantallaAuth === 'login' && (
-          <PantallaLogin
-            onIngresar={manejarLogin}
-            irARegistro={() => setPantallaAuth('registro')}
-            irARecuperar={() => setPantallaAuth('recuperar')}
-            irABienvenida={() => setPantallaAuth('bienvenida')}
-            cargando={cargando}
-          />
+          <View style={{ flex: 1 }}>
+            <PantallaLogin
+              alIngresar={manejarLogin}
+              irARegistro={() => setPantallaAuth('registro')}
+              irARecuperar={() => setPantallaAuth('recuperar')}
+              irABienvenida={() => setPantallaAuth('bienvenida')}
+              cargando={cargando}
+            />
+            <TouchableOpacity
+              onPress={async () => {
+                setErrorTabPin('');
+                setPinTabInput('');
+                setModalTabletLogin(true);
+                try {
+                  const r = await fetch(`${SUPABASE_URL}/rest/v1/sucursales?select=id,nombre,direccion,pin_recepcion&order=id.asc`, {
+                    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+                  });
+                  const lista = await r.json();
+                  if (Array.isArray(lista)) {
+                    setSucursalesListaTab(lista);
+                    if (lista.length > 0) setSucSelTab(lista[0]);
+                  }
+                } catch (e) {}
+              }}
+              style={{ marginHorizontal: 20, marginBottom: 16, backgroundColor: '#181C24', borderWidth: 1.5, borderColor: DORADO, borderRadius: 14, paddingVertical: 13, alignItems: 'center' }}
+            >
+              <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>📟 TABLET RECEPCIÓN SUCURSAL</Text>
+            </TouchableOpacity>
+          </View>
         )}
         {pantallaAuth === 'registro' && (
-          <PantallaRegistro onRegistrar={manejarRegistro} irALogin={() => setPantallaAuth('login')} cargando={cargando} />
+          <PantallaRegistro alRegistrar={manejarRegistro} irALogin={() => setPantallaAuth('login')} cargando={cargando} />
         )}
         {pantallaAuth === 'recuperar' && (
           <PantallaRecuperar irALogin={() => setPantallaAuth('login')} />
         )}
+
+        <Modal visible={modalTabletLogin} animationType="slide" transparent onRequestClose={() => setModalTabletLogin(false)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 20 }}>
+            <View style={{ backgroundColor: '#12151C', borderRadius: 22, borderWidth: 1.5, borderColor: DORADO, padding: 20, gap: 12 }}>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', textAlign: 'center' }}>
+                📟 ACCESO TABLET DE SUCURSAL
+              </Text>
+              <Text style={{ color: '#9CA3AF', fontSize: 12, textAlign: 'center' }}>
+                Selecciona el local e ingresa el PIN de recepción
+              </Text>
+
+              <View style={{ gap: 8 }}>
+                {sucursalesListaTab.map((s) => {
+                  const sel = sucSelTab?.id === s.id;
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      onPress={() => { setSucSelTab(s); setErrorTabPin(''); }}
+                      style={{
+                        backgroundColor: sel ? '#1E293B' : '#181C24',
+                        borderWidth: 1.5,
+                        borderColor: sel ? DORADO : '#2D3545',
+                        borderRadius: 12,
+                        padding: 12
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>{sel ? '✅ ' : '🏪 '}{s.nombre}</Text>
+                      {s.direccion ? <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{s.direccion}</Text> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                value={pinTabInput}
+                onChangeText={(t) => { setPinTabInput(t); setErrorTabPin(''); }}
+                placeholder="PIN de 4 dígitos"
+                placeholderTextColor="#6B7280"
+                keyboardType="numeric"
+                secureTextEntry
+                maxLength={6}
+                style={{ backgroundColor: '#181C24', color: '#FFFFFF', borderWidth: 1, borderColor: '#334155', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, textAlign: 'center', letterSpacing: 6 }}
+              />
+
+              {errorTabPin ? <Text style={{ color: '#FCA5A5', fontSize: 12, textAlign: 'center', fontWeight: '800' }}>{errorTabPin}</Text> : null}
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                <TouchableOpacity
+                  onPress={() => setModalTabletLogin(false)}
+                  style={{ flex: 1, backgroundColor: '#1E293B', paddingVertical: 13, borderRadius: 12, alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (!sucSelTab) return setErrorTabPin('Selecciona una sucursal.');
+                    const pinEsperado = String(sucSelTab.pin_recepcion || '').trim();
+                    if (!pinEsperado) return setErrorTabPin('Esta sucursal aún no tiene PIN configurado en Admin.');
+                    if (pinTabInput.trim() !== pinEsperado) return setErrorTabPin('PIN incorrecto.');
+                    setModalTabletLogin(false);
+                    setSucursalTablet(sucSelTab);
+                    try { await cargarTodoUsuario(); } catch (e) {}
+                  }}
+                  style={{ flex: 1, backgroundColor: DORADO, paddingVertical: 13, borderRadius: 12, alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#000000', fontWeight: '900', fontSize: 13 }}>Entrar a Recepción</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     );
   }
 
-  if (rol === 'administrador') {
+  if (rol === 'administrador' || sucursalTablet) {
     return (
       <SafeAreaView style={styles.pantallaCompleta}>
         <VentanaAviso />
         <VistaAdmin
-          usuario={usuario}
+          usuario={usuario || { nombre: `Tablet ${sucursalTablet?.nombre || ''}`, rol: 'recepcion' }}
           pedidos={pedidosAdmin}
           recargar={cargarTodoUsuario}
-          onConfirmarAdmin={async (p, del) => { await actualizarEstadoPedidoAdmin(p, del ? 'Listo' : 'Aceptado por el local'); await cargarTodoUsuario(); }}
+          onConfirmarAdmin={async (p, del) => { await actualizarEstadoPedidoAdmin(p, del ? 'Listo' : 'Aceptado'); await cargarTodoUsuario(); }}
           onCompletar={async (p) => { await confirmarRecepcionYDarPuntos(p); await cargarTodoUsuario(); }}
           onCancelar={async (p) => { await cancelarPedidoYDescontar(p); await cargarTodoUsuario(); }}
-          cerrarSesion={cerrarSesion}
+          cerrarSesion={() => { setSucursalTablet(null); cerrarSesion(); }}
           cargando={cargando}
+          sucursalTablet={sucursalTablet}
         />
       </SafeAreaView>
     );
+  }
+
           }
             if (rol === 'repartidor' && !modoClienteRider) {
     return (
