@@ -846,6 +846,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
             </View>
           </View>
         </Modal>
+                  )}
       </SafeAreaView>
     );
   }
