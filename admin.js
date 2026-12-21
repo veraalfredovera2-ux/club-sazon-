@@ -90,7 +90,10 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [cajerosSucursal, setCajerosSucursal] = useState([]);
   const [nuevoCajero, setNuevoCajero] = useState({ nombre: '', usuario: '', password: '' });
   const [cierresHistorial, setCierresHistorial] = useState([]);
-
+  const [verHistorialCierres, setVerHistorialCierres] = useState(false);
+  const [sucursalFiltroCierres, setSucursalFiltroCierres] = useState('todas');
+  const [cierreExpandidoId, setCierreExpandidoId] = useState(null);
+  
   const cargarCajerosYCierres = async () => {
     try {
       const [rCaj, rCierres] = await Promise.all([
@@ -553,6 +556,103 @@ const [modalInfo, setModalInfo] = useState(null);
               <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '800' }}>VENTAS HOY</Text>
               <Text style={{ color: DORADO, fontSize: 18, fontWeight: '900', marginTop: 2 }}>S/ {ventasHoy.toFixed(0)}</Text>
             </View>
+          </View>
+          <View style={[styles.tarjetaPedido, { borderColor: DORADO, marginBottom: 14 }]}>
+            <TouchableOpacity
+              onPress={() => { setVerHistorialCierres(!verHistorialCierres); cargarCajerosYCierres(); }}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+            >
+              <View>
+                <Text style={{ color: DORADO, fontSize: 13, fontWeight: '900' }}>🗄️ CIERRES DE CAJA POR SUCURSAL</Text>
+                <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>
+                  {cierresHistorial.length} cierre(s) registrado(s) • Toca para {verHistorialCierres ? 'ocultar' : 'desplegar'}
+                </Text>
+              </View>
+              <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900' }}>{verHistorialCierres ? '▲' : '▼'}</Text>
+            </TouchableOpacity>
+
+            {verHistorialCierres && (
+              <View style={{ marginTop: 12 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() => setSucursalFiltroCierres('todas')}
+                      style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 8, backgroundColor: sucursalFiltroCierres === 'todas' ? DORADO : '#181C24' }}
+                    >
+                      <Text style={{ color: sucursalFiltroCierres === 'todas' ? '#000' : '#FFF', fontSize: 11, fontWeight: '900' }}>Todas</Text>
+                    </TouchableOpacity>
+                    {(sucursalesAdmin || []).map((s) => (
+                      <TouchableOpacity
+                        key={s.id}
+                        onPress={() => setSucursalFiltroCierres(String(s.id))}
+                        style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 8, backgroundColor: String(sucursalFiltroCierres) === String(s.id) ? DORADO : '#181C24' }}
+                      >
+                        <Text style={{ color: String(sucursalFiltroCierres) === String(s.id) ? '#000' : '#FFF', fontSize: 11, fontWeight: '900' }}>{s.nombre}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </ScrollView>
+
+                {(() => {
+                  const diasSem = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+                  const listaC = cierresHistorial.filter(c => sucursalFiltroCierres === 'todas' || String(c.sucursal_id) === String(sucursalFiltroCierres));
+                  if (listaC.length === 0) {
+                    return <Text style={{ color: '#9CA3AF', fontSize: 12, textAlign: 'center', paddingVertical: 10 }}>Sin cierres de caja registrados.</Text>;
+                  }
+                  return listaC.map((c, idx) => {
+                    const sucObj = (sucursalesAdmin || []).find(s => String(s.id) === String(c.sucursal_id));
+                    const fObj = c.cerrado_en ? new Date(c.cerrado_en) : new Date(`${c.fecha}T12:00:00`);
+                    const diaNom = diasSem[fObj.getDay()] || '';
+                    const fechaStr = fObj.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                    const horaStr = c.cerrado_en ? fObj.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true }) : '--:--';
+                    const abierto = cierreExpandidoId === c.id;
+                    const dif = Number(c.diferencia || 0);
+                    return (
+                      <View key={c.id || idx} style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: abierto ? DORADO : '#2D3545', borderRadius: 12, padding: 11, marginBottom: 8 }}>
+                        <TouchableOpacity
+                          onPress={() => setCierreExpandidoId(abierto ? null : c.id)}
+                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                        >
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900' }}>
+                              🏪 {sucObj?.nombre || `Sede #${c.sucursal_id}`} • Turno #{c.id}
+                            </Text>
+                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+                              📅 {diaNom} {fechaStr} • 🕒 {horaStr}
+                            </Text>
+                            <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>
+                              👤 Cajero(a): <Text style={{ color: '#E5E7EB', fontWeight: '800' }}>{c.cajero_nombre || 'Administrador'}</Text>
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={{ color: '#4ADE80', fontSize: 13, fontWeight: '900' }}>S/ {Number(c.efectivo_real_contado || 0).toFixed(2)}</Text>
+                            <Text style={{ color: dif === 0 ? '#4ADE80' : dif > 0 ? '#FDE047' : '#FCA5A5', fontSize: 10, fontWeight: '800' }}>
+                              {dif === 0 ? 'Cuadrado' : dif > 0 ? `+S/ ${dif.toFixed(2)}` : `-S/ ${Math.abs(dif).toFixed(2)}`} {abierto ? '▲' : '▼'}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+
+                        {abierto && (
+                          <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#2D3545', gap: 4 }}>
+                            <Text style={{ color: '#D1D5DB', fontSize: 11 }}>• Monto inicial: S/ {Number(c.monto_inicial || 0).toFixed(2)}</Text>
+                            <Text style={{ color: '#D1D5DB', fontSize: 11 }}>• Ventas efectivo: S/ {Number(c.ventas_efectivo || 0).toFixed(2)}</Text>
+                            <Text style={{ color: '#D1D5DB', fontSize: 11 }}>• Ventas Yape / Plin: S/ {Number(c.ventas_yape_plin || 0).toFixed(2)}</Text>
+                            <Text style={{ color: '#D1D5DB', fontSize: 11 }}>• Ventas Tarjeta: S/ {Number(c.ventas_tarjeta || 0).toFixed(2)}</Text>
+                            <Text style={{ color: '#FCA5A5', fontSize: 11 }}>• Adelantos personal: -S/ {Number(c.adelantos_efectivo || 0).toFixed(2)}</Text>
+                            <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginTop: 2 }}>
+                              • Esperado: S/ {Number(c.efectivo_esperado || 0).toFixed(2)} | Contado: S/ {Number(c.efectivo_real_contado || 0).toFixed(2)}
+                            </Text>
+                            {c.observaciones ? (
+                              <Text style={{ color: '#9CA3AF', fontSize: 11, fontStyle: 'italic', marginTop: 2 }}>📝 Obs: {c.observaciones}</Text>
+                            ) : null}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  });
+                })()}
+              </View>
+            )}
           </View>
 
           <View style={styles.cuadricula3}>
