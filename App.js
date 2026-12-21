@@ -452,7 +452,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
   async function manejarLogin(cred) {
     setCargando(true);
     try {
-      const res = await ingresarUsuario(cred);
+            const res = await ingresarUsuario({ ...cred, telefono: String(cred.telefono || '').trim() });
       setUsuario(res.perfil);
       setRol(res.tipo);
       setModoClienteRider(true);
