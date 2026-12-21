@@ -466,21 +466,35 @@ const [modalInfo, setModalInfo] = useState(null);
       <View style={styles.tarjeta}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
-            <Text style={styles.subtitulo}>ADMINISTRACIÓN</Text>
-            <Text style={[styles.titulo, { marginBottom: 0 }]}>Panel Principal</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <TouchableOpacity
-              onPress={() => { const next = !sonidoActivo; setSonidoActivo(next); if (next) reproducirTimbreAlerta(); }}
-              style={{ backgroundColor: sonidoActivo ? '#16A34A' : '#374151', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
-            >
-              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{sonidoActivo ? '🔔' : '🔕'}</Text>
-            </TouchableOpacity>
-            {sec !== 'inicio' && (
-              <TouchableOpacity style={[styles.botonSecundario, { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }]} onPress={() => setSec('inicio')}>
-                <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>← MENÚ</Text>
+                          <Text style={styles.subtitulo}>
+                {sucursalTablet ? `📟 RECEPCIÓN SUCURSAL • ${sucursalTablet.nombre.toUpperCase()}` : 'ADMINISTRACIÓN'}
+              </Text>
+              <Text style={[styles.titulo, { marginBottom: 0 }]}>
+                {sucursalTablet ? 'Pedidos del Local' : 'Panel Principal'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <TouchableOpacity
+                onPress={() => { const next = !sonidoActivo; setSonidoActivo(next); if (next) reproducirTimbre(); }}
+                style={{ backgroundColor: sonidoActivo ? '#14532D' : '#374151', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: sonidoActivo ? '#22C55E' : '#4B5563' }}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>{sonidoActivo ? '🔔' : '🔕'}</Text>
               </TouchableOpacity>
-            )}
+              {sucursalTablet ? (
+                <TouchableOpacity
+                  style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#EF4444' }}
+                  onPress={cerrarSesion}
+                >
+                  <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 12 }}>🚪 Salir Tablet</Text>
+                </TouchableOpacity>
+              ) : (
+                sec !== 'inicio' && (
+                  <TouchableOpacity style={[styles.botonSecundario, { paddingHorizontal: 12, paddingVertical: 8 }]} onPress={() => setSec('inicio')}>
+                    <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>← MENÚ</Text>
+                  </TouchableOpacity>
+                )
+              )}
+
           </View>
         </View>
       </View>
@@ -1973,6 +1987,7 @@ const [modalInfo, setModalInfo] = useState(null);
     telefono_whatsapp: sucursalDetalle.telefono_whatsapp || '',
     yape: sucursalDetalle.yape || '',
     plin: sucursalDetalle.plin || '',
+   pin_recepcion: sucursalDetalle.pin_recepcion || '',
   })}
 >
   <Text style={[styles.textoBoton, { color: DORADO }]}>
@@ -1988,6 +2003,8 @@ const [modalInfo, setModalInfo] = useState(null);
     <TextInput style={styles.campo} placeholder="WhatsApp del local (ej: 51999888777)" placeholderTextColor="#6B7280" value={editandoSucursal.telefono_whatsapp} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, telefono_whatsapp: v })} />
     <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.yape} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, yape: v })} />
     <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.plin} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, plin: v })} />
+   <TextInput style={styles.campo} placeholder="PIN Tablet Recepción (ej. 1234)" placeholderTextColor="#6B7280" keyboardType="numeric" maxLength={6} value={editandoSucursal.pin_recepcion || ''} onChangeText={(v) => setEditandoSucursal({ ...editandoSucursal, pin_recepcion: v })} />
+  
                 <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
                   {sucursalDetalle.latitud && sucursalDetalle.longitud
@@ -2040,6 +2057,7 @@ const [modalInfo, setModalInfo] = useState(null);
           telefono_whatsapp: editandoSucursal.telefono_whatsapp.trim(),
           yape: editandoSucursal.yape.trim(),
           plin: editandoSucursal.plin.trim(),
+         pin_recepcion: (editandoSucursal.pin_recepcion || '').trim() || null,
         });
         setSucursalDetalle({ ...sucursalDetalle, ...editandoSucursal });
         setEditandoSucursal(null);
