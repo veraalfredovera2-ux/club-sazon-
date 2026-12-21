@@ -2581,7 +2581,8 @@ const [modalInfo, setModalInfo] = useState(null);
             </View>
           );
         })()}
-
+{!sucursalTablet && (
+  <View>
               {sucursalesAdmin.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -2674,8 +2675,13 @@ const [modalInfo, setModalInfo] = useState(null);
                 ))
               )}
             </View>
-                          );
-    })()}
+        )}
+          </View>
+        )}
+        </View>
+      );
+      })()}
+
             {sec === 'personal' && (() => {
         const hdrs = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Prefer: 'return=representation' };
         const filtrados = personalLista.filter(emp => sucursalPersonal === 'todas' || String(emp.sucursal_id || 1) === String(sucursalPersonal));
