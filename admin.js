@@ -35,8 +35,8 @@ function IconoAdminGrid({ tipo }) {
     return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
 }
 
-export function VistaAdmin({ pedidos, recargar, cerrarSesion }) {
-  const [sec, setSec] = useState('inicio');
+export function VistaAdmin({ pedidos, recargar, cerrarSesion, sucursalTablet = null }) {
+  const [sec, setSec] = useState(sucursalTablet ? 'pedidos' : 'inicio');
   const [catalogo, setCatalogo] = useState([]);
   const [promos, setPromos] = useState([]);
   const [recompensas, setRecompensas] = useState([]);
@@ -60,7 +60,7 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [vistaCarteraSuc, setVistaCarteraSuc] = useState('resumen');
   const [filtroTransSuc, setFiltroTransSuc] = useState('todos');
   const [editandoSucursal, setEditandoSucursal] = useState(null);
-    const [sucursalFiltroPed, setSucursalFiltroPed] = useState('todas');
+  const [sucursalFiltroPed, setSucursalFiltroPed] = useState(sucursalTablet ? String(sucursalTablet.id) : 'todas');
   const [sucursalHistorial, setSucursalHistorial] = useState('todas');
   const [busquedaHistorial, setBusquedaHistorial] = useState('');
   const [metodoHistorial, setMetodoHistorial] = useState('todos');
