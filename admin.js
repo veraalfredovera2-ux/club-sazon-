@@ -1362,7 +1362,8 @@ const [modalInfo, setModalInfo] = useState(null);
                         <Text style={styles.textoBoton}>{paso.texto}</Text>
                       </TouchableOpacity>
                     )}
-                    {p.estado !== 'Cancelado' && (
+                                      {p.estado !== 'Cancelado' && (!sucursalTablet || p.estado === 'Pendiente') && (
+
                       <TouchableOpacity
                         style={[styles.boton, { backgroundColor: '#1F2937', borderWidth: 1, borderColor: '#4B5563', marginTop: 8 }]}
                                                 onPress={() => confirmarEliminar(
