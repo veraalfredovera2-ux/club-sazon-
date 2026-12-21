@@ -135,14 +135,15 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
     useEffect(() => {
     if (sucursalTablet?.id) {
       setSucursalFiltroPed(String(sucursalTablet.id));
+      setSucursalCierre(String(sucursalTablet.id));
+      setVistaHistorial('cierre');
       return;
     }
     AsyncStorage.getItem('cs_admin_sucursal_ped')
       .then(val => { if (val) setSucursalFiltroPed(val); })
       .catch(() => {});
   }, [sucursalTablet?.id]);
-
-
+  
   const cambiarSucursalFiltroPed = (idSuc) => {
     setSucursalFiltroPed(idSuc);
     AsyncStorage.setItem('cs_admin_sucursal_ped', String(idSuc)).catch(() => {});
@@ -501,6 +502,22 @@ const [modalInfo, setModalInfo] = useState(null);
              </View> 
           </View>
         </View>
+          {sucursalTablet && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <TouchableOpacity
+                onPress={() => setSec('pedidos')}
+                style={{ flex: 1, backgroundColor: sec === 'pedidos' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: sec === 'pedidos' ? DORADO : '#334155' }}
+              >
+                <Text style={{ color: sec === 'pedidos' ? '#000' : '#FFF', fontWeight: '900', fontSize: 12 }}>📦 Pedidos</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setSucursalCierre(String(sucursalTablet.id)); setVistaHistorial('cierre'); setSec('historial'); }}
+                style={{ flex: 1, backgroundColor: sec === 'historial' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: sec === 'historial' ? DORADO : '#334155' }}
+              >
+                <Text style={{ color: sec === 'historial' ? '#000' : '#FFF', fontWeight: '900', fontSize: 12 }}>💰 Cierre de Caja</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
       {sec === 'inicio' && (
         <View>
@@ -2394,6 +2411,7 @@ const [modalInfo, setModalInfo] = useState(null);
           return (
             <View>
                     {/* BOTÓN DESPLEGABLE CIERRE DE CAJA */}
+            {!sucursalTablet && (
         <TouchableOpacity
           onPress={() => setVistaHistorial(vistaHistorial === 'cierre' ? 'ventas' : 'cierre')}
           style={{
@@ -2410,6 +2428,7 @@ const [modalInfo, setModalInfo] = useState(null);
             {vistaHistorial === 'cierre' ? '▲ OCULTAR CIERRE DE CAJA' : '📊 ABRIR CIERRE DE CAJA DIARIO'}
           </Text>
         </TouchableOpacity>
+)}
 
         {vistaHistorial === 'cierre' && (() => {
           const pedidosDiaSuc = (pedidos || []).filter((p) => {
@@ -2476,7 +2495,7 @@ const [modalInfo, setModalInfo] = useState(null);
               <Text style={{ color: DORADO, fontWeight: '900', fontSize: 14, marginBottom: 10 }}>ARQUEO DIARIO POR SUCURSAL</Text>
 
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                {(sucursalesAdmin || []).map((s) => {
+                                    {(!sucursalTablet ? (sucursalesAdmin || []) : []).map((s) => {
                   const act = String(sucursalCierre) === String(s.id);
                   return (
                     <TouchableOpacity
