@@ -381,7 +381,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
     cargarTodoUsuario();
     const t = setInterval(cargarTodoUsuario, 2000);
     return () => clearInterval(t);
-  }, [usuario?.id, rol, modoClienteRider]);
+    }, [usuario?.id, rol, modoClienteRider, sucursalTablet?.id]);
 
   useEffect(() => {
     const lista = datosCli.pedidos || [];
@@ -437,7 +437,8 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
     async function cargarTodoUsuario() {
     try {
       await cargarBase();
-      if (rol === 'administrador' || rol === 'repartidor') {
+          if (rol === 'administrador' || rol === 'repartidor' || sucursalTablet) {
+            
         const pAdm = await obtenerPedidosAdmin();
         setPedidosAdmin(pAdm || []);
       }
@@ -773,8 +774,9 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
         {pantallaAuth === 'recuperar' && (
           <PantallaRecuperar irALogin={() => setPantallaAuth('login')} />
         )}
-
-        <Modal visible={modalTabletLogin} animationType="slide" transparent onRequestClose={() => setModalTabletLogin(false)}>
+     {modalTabletLogin && (
+       <Modal visible={true} animationType="slide" transparent onRequestClose={() => setModalTabletLogin(false)}>
+       
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 20 }}>
             <View style={{ backgroundColor: '#12151C', borderRadius: 22, borderWidth: 1.5, borderColor: DORADO, padding: 20, gap: 12 }}>
               <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', textAlign: 'center' }}>
