@@ -871,8 +871,6 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
       </SafeAreaView>
     );
   }
-
-          }
             if (rol === 'repartidor' && !modoClienteRider) {
     return (
       <SafeAreaView style={styles.pantallaCompleta}>
