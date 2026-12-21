@@ -462,18 +462,18 @@ const [modalInfo, setModalInfo] = useState(null);
           )}
         </View>
       </Modal>
-                  
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            
       <View style={styles.tarjeta}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-                          <Text style={styles.subtitulo}>
-                {sucursalTablet ? `📟 RECEPCIÓN SUCURSAL • ${sucursalTablet.nombre.toUpperCase()}` : 'ADMINISTRACIÓN'}
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={styles.subtitulo} numberOfLines={2}>
+                {sucursalTablet ? `📟 RECEPCIÓN • ${sucursalTablet.nombre.toUpperCase()}` : 'ADMINISTRACIÓN'}
               </Text>
               <Text style={[styles.titulo, { marginBottom: 0 }]}>
                 {sucursalTablet ? 'Pedidos del Local' : 'Panel Principal'}
               </Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexShrink: 0 }}>
               <TouchableOpacity
                 onPress={() => { const next = !sonidoActivo; setSonidoActivo(next); if (next) reproducirTimbre(); }}
                 style={{ backgroundColor: sonidoActivo ? '#14532D' : '#374151', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: sonidoActivo ? '#22C55E' : '#4B5563' }}
@@ -482,10 +482,10 @@ const [modalInfo, setModalInfo] = useState(null);
               </TouchableOpacity>
               {sucursalTablet ? (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#EF4444' }}
+                  style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#EF4444' }}
                   onPress={cerrarSesion}
                 >
-                  <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 12 }}>🚪 Salir Tablet</Text>
+                  <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 11 }}>🚪 Salir</Text>
                 </TouchableOpacity>
               ) : (
                 sec !== 'inicio' && (
@@ -494,6 +494,7 @@ const [modalInfo, setModalInfo] = useState(null);
                   </TouchableOpacity>
                 )
               )}
+            </View>
 
           </View>
         </View>
