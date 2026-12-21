@@ -121,6 +121,7 @@ export default function App() {
   const [sucursalesListaTab, setSucursalesListaTab] = useState([]);
   const [sucSelTab, setSucSelTab] = useState(null);
   const [pinTabInput, setPinTabInput] = useState('');
+  const [userTabInput, setUserTabInput] = useState('');
   const [errorTabPin, setErrorTabPin] = useState('');
   const [modoClienteRider, setModoClienteRider] = useState(true);
   const [fotoPerfil, setFotoPerfil] = useState(null);
@@ -777,13 +778,13 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
      {modalTabletLogin && (
        <Modal visible={true} animationType="slide" transparent onRequestClose={() => setModalTabletLogin(false)}>
        
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 20 }}>
+                    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 20 }}>
             <View style={{ backgroundColor: '#12151C', borderRadius: 22, borderWidth: 1.5, borderColor: DORADO, padding: 20, gap: 12 }}>
               <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', textAlign: 'center' }}>
-                📟 ACCESO TABLET DE SUCURSAL
+                📟 ACCESO CAJERO / TURNO SUCURSAL
               </Text>
               <Text style={{ color: '#9CA3AF', fontSize: 12, textAlign: 'center' }}>
-                Selecciona el local e ingresa el PIN de recepción
+                Selecciona tu sede e ingresa tu usuario y contraseña de cajero
               </Text>
 
               <View style={{ gap: 8 }}>
@@ -798,25 +799,31 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                         borderWidth: 1.5,
                         borderColor: sel ? DORADO : '#2D3545',
                         borderRadius: 12,
-                        padding: 12
+                        padding: 11
                       }}
                     >
                       <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>{sel ? '✅ ' : '🏪 '}{s.nombre}</Text>
-                      {s.direccion ? <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{s.direccion}</Text> : null}
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
               <TextInput
+                value={userTabInput}
+                onChangeText={(t) => { setUserTabInput(t); setErrorTabPin(''); }}
+                placeholder="Usuario de cajero (ej. maria_lurin)"
+                placeholderTextColor="#6B7280"
+                autoCapitalize="none"
+                style={{ backgroundColor: '#181C24', color: '#FFFFFF', borderWidth: 1, borderColor: '#334155', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14 }}
+              />
+
+              <TextInput
                 value={pinTabInput}
                 onChangeText={(t) => { setPinTabInput(t); setErrorTabPin(''); }}
-                placeholder="PIN de 4 dígitos"
+                placeholder="Contraseña del cajero"
                 placeholderTextColor="#6B7280"
-                keyboardType="numeric"
                 secureTextEntry
-                maxLength={6}
-                style={{ backgroundColor: '#181C24', color: '#FFFFFF', borderWidth: 1, borderColor: '#334155', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, textAlign: 'center', letterSpacing: 6 }}
+                style={{ backgroundColor: '#181C24', color: '#FFFFFF', borderWidth: 1, borderColor: '#334155', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14 }}
               />
 
               {errorTabPin ? <Text style={{ color: '#FCA5A5', fontSize: 12, textAlign: 'center', fontWeight: '800' }}>{errorTabPin}</Text> : null}
@@ -831,19 +838,40 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
                 <TouchableOpacity
                   onPress={async () => {
                     if (!sucSelTab) return setErrorTabPin('Selecciona una sucursal.');
-                    const pinEsperado = String(sucSelTab.pin_recepcion || '').trim();
-                    if (!pinEsperado) return setErrorTabPin('Esta sucursal aún no tiene PIN configurado en Admin.');
-                    if (pinTabInput.trim() !== pinEsperado) return setErrorTabPin('PIN incorrecto.');
-                    setModalTabletLogin(false);
-                    setSucursalTablet(sucSelTab);
-                    try { await cargarTodoUsuario(); } catch (e) {}
+                    const uLim = String(userTabInput || '').trim().toLowerCase();
+                    const pLim = String(pinTabInput || '').trim();
+                    if (!uLim || !pLim) return setErrorTabPin('Ingresa tu usuario y contraseña de cajero.');
+                    try {
+                      const rCaj = await fetch(
+                        `${SUPABASE_URL}/rest/v1/cajeros_sucursal?sucursal_id=eq.${sucSelTab.id}&usuario=eq.${encodeURIComponent(uLim)}&password=eq.${encodeURIComponent(pLim)}&activo=eq.true&select=*`,
+                        { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+                      );
+                      const listaCaj = await rCaj.json();
+                      if (!Array.isArray(listaCaj) || listaCaj.length === 0) {
+                        return setErrorTabPin('Usuario o contraseña incorrectos para esta sucursal.');
+                      }
+                      const cajeroObj = listaCaj[0];
+                      setModalTabletLogin(false);
+                      setUserTabInput('');
+                      setPinTabInput('');
+                      setSucursalTablet({
+                        ...sucSelTab,
+                        cajero_id: cajeroObj.id,
+                        cajero_nombre: cajeroObj.nombre_cajero,
+                        cajero_usuario: cajeroObj.usuario
+                      });
+                      try { await cargarTodoUsuario(); } catch (e) {}
+                    } catch (e) {
+                      setErrorTabPin('Error al verificar cajero.');
+                    }
                   }}
                   style={{ flex: 1, backgroundColor: DORADO, paddingVertical: 13, borderRadius: 12, alignItems: 'center' }}
                 >
-                  <Text style={{ color: '#000000', fontWeight: '900', fontSize: 13 }}>Entrar a Recepción</Text>
+                  <Text style={{ color: '#000000', fontWeight: '900', fontSize: 13 }}>Iniciar Turno</Text>
                 </TouchableOpacity>
               </View>
             </View>
+          </View>
           </View>
         </Modal>
                   )}
