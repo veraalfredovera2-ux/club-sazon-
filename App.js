@@ -381,7 +381,7 @@ const [mostrarSelSucursal, setMostrarSelSucursal] = useState(false);
     cargarTodoUsuario();
     const t = setInterval(cargarTodoUsuario, 2000);
     return () => clearInterval(t);
-    }, [usuario?.id, rol, modoClienteRider, sucursalTablet?.id]);
+      }, [usuario?.id, rol, modoClienteRider, sucursalTablet?.id]);
 
   useEffect(() => {
     const lista = datosCli.pedidos || [];
