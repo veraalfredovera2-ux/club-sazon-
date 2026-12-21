@@ -2665,13 +2665,35 @@ const [modalInfo, setModalInfo] = useState(null);
                 `Pedidos en turno: ${pedidosDiaSuc.length}\nEfectivo esperado: S/ ${esperado.toFixed(2)}\nEfectivo contado: S/ ${Number(efectivoContado).toFixed(2)}\n\n${estadoCuadre}\n\n(El turno sigue abierto)`
               );
             };
+            const canceladosTurno = (pedidos || []).filter((p) => {
+              if (p.estado !== 'Cancelado') return false;
+              if (String(p.sucursal_id ?? '1') !== String(sucursalCierre)) return false;
+              const tsPed = new Date(p.creado_en).getTime();
+              if (corteTurnoTs > 0) return tsPed > corteTurnoTs;
+              const fPeru = new Date(tsPed - 3 * 3600 * 1000).toISOString().split('T')[0];
+              return fPeru === fechaCierre;
+            }).length;
 
             const guardarCierre = async () => {
               if (!sucursalCierre) return mostrarAviso('Aviso', 'Selecciona una sucursal.');
               if (efectivoContado === '') return mostrarAviso('Aviso', 'Ingresa el efectivo real contado.');
+              if (diferencia !== 0 && !String(observacionesCierre || '').trim()) {
+                return mostrarAviso(
+                  'Justificación obligatoria',
+                  diferencia < 0
+                    ? `Faltan S/ ${Math.abs(diferencia).toFixed(2)}. Explica el motivo en Observaciones (se descontará automáticamente de tu planilla).`
+                    : `Sobran S/ ${diferencia.toFixed(2)}. Explica en Observaciones de dónde proviene ese dinero antes de cerrar.`
+                );
+              }
               setGuardandoCierre(true);
               try {
                 const ahoraIso = new Date().toISOString();
+                const nombreCaj = sucursalTablet?.cajero_nombre || 'Administrador';
+                const obsFinal = [
+                  String(observacionesCierre || '').trim(),
+                  canceladosTurno > 0 ? `[⚠️ ${canceladosTurno} pedido(s) cancelado(s) en este turno]` : ''
+                ].filter(Boolean).join(' • ');
+
                 const r = await fetch(`${SUPABASE_URL}/rest/v1/cierres_caja`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
@@ -2686,17 +2708,46 @@ const [modalInfo, setModalInfo] = useState(null);
                     efectivo_esperado: esperado,
                     efectivo_real_contado: Number(efectivoContado),
                     diferencia,
-                    estado: 'cerrado',
-                    cajero_nombre: sucursalTablet?.cajero_nombre || 'Administrador',
+                    estado: diferencia > 0 ? 'sobrante_revision' : 'cerrado',
+                    cajero_nombre: nombreCaj,
                     cerrado_en: ahoraIso,
-                    observaciones: observacionesCierre
+                    observaciones: obsFinal
                   })
                 });
                 if (r.ok) {
+                  if (diferencia < 0 && sucursalTablet?.cajero_nombre) {
+                    const nomBusq = sucursalTablet.cajero_nombre.trim().toLowerCase();
+                    const empMatch = (personalLista || []).find(emp => {
+                      const nEmp = String(emp.nombre || '').trim().toLowerCase();
+                      return nEmp === nomBusq || nEmp.includes(nomBusq) || nomBusq.includes(nEmp);
+                    });
+                    if (empMatch) {
+                      await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                        body: JSON.stringify({
+                          personal_id: empMatch.id,
+                          sucursal_id: Number(sucursalCierre),
+                          fecha: fechaCierre,
+                          tipo: 'adelanto',
+                          monto: Math.abs(diferencia),
+                          motivo: `Faltante cierre caja (${nombreCaj}): ${String(observacionesCierre || '').trim()}`
+                        })
+                      });
+                    }
+                  }
                   setEfectivoContado('');
                   setObservacionesCierre('');
                   await cargarCajerosYCierres();
-                  mostrarAviso('Turno Cerrado', 'El cierre de caja se registró y el contador de pedidos del turno se reinició a 0.');
+                  if (typeof cargarTablas === 'function') await cargarTablas();
+                  mostrarAviso(
+                    'Turno Cerrado',
+                    diferencia < 0
+                      ? `Cierre registrado. El faltante de S/ ${Math.abs(diferencia).toFixed(2)} fue descontado automáticamente de la ficha de ${nombreCaj}.`
+                      : diferencia > 0
+                        ? `Cierre registrado con sobrante de +S/ ${diferencia.toFixed(2)} marcado en revisión para auditoría del administrador.`
+                        : 'Cierre cuadrado al 100%. El contador del turno se reinició a 0.'
+                  );
                 } else {
                   mostrarAviso('Error', 'No se pudo guardar el cierre.');
                 }
