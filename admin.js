@@ -87,6 +87,24 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [guardandoCierre, setGuardandoCierre] = useState(false);
   const [cierreGuardadoHoy, setCierreGuardadoHoy] = useState(null);
   const [observacionesCierre, setObservacionesCierre] = useState('');
+  const [cajerosSucursal, setCajerosSucursal] = useState([]);
+  const [nuevoCajero, setNuevoCajero] = useState({ nombre: '', usuario: '', password: '' });
+  const [cierresHistorial, setCierresHistorial] = useState([]);
+
+  const cargarCajerosYCierres = async () => {
+    try {
+      const [rCaj, rCierres] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal?order=id.asc`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }),
+        fetch(`${SUPABASE_URL}/rest/v1/cierres_caja?order=id.desc&limit=50`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } })
+      ]);
+      const lCaj = await rCaj.json();
+      const lCier = await rCierres.json();
+      if (Array.isArray(lCaj)) setCajerosSucursal(lCaj);
+      if (Array.isArray(lCier)) setCierresHistorial(lCier);
+    } catch (e) {}
+  };
+
+  useEffect(() => { cargarCajerosYCierres(); }, []);
 
   useEffect(() => {
     const cargarDatosCierre = async () => {
@@ -102,14 +120,15 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
         const dMovs = await rMovs.json();
         const dCierres = await rCierres.json();
         if (Array.isArray(dMovs)) setMovsPersonal(dMovs);
-        if (Array.isArray(dCierres) && dCierres.length > 0) {
-          setCierreGuardadoHoy(dCierres[0]);
-          setMontoInicial(String(dCierres[0].monto_inicial ?? '0'));
-          setEfectivoContado(String(dCierres[0].efectivo_real_contado ?? ''));
-          setObservacionesCierre(String(dCierres[0].observaciones ?? ''));
-        } else {
-          setCierreGuardadoHoy(null);
-        }
+                  if (Array.isArray(dCierres) && dCierres.length > 0) {
+            setCierreGuardadoHoy(null);
+            setMontoInicial('0');
+            setEfectivoContado('');
+            setObservacionesCierre('');
+          } else {
+            setCierreGuardadoHoy(null);
+          }
+        
       } catch (e) {}
     };
     cargarDatosCierre();
@@ -953,7 +972,13 @@ const [modalInfo, setModalInfo] = useState(null);
         };
         const pActivos = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && !esConRider(p)));
         const pConRider = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && esConRider(p)));
-        const pHoy = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioHoyUtc));
+                const ultimoCierreSuc = cierresHistorial.find(c =>
+          sucursalFiltroPed === 'todas' || String(c.sucursal_id) === String(sucursalFiltroPed)
+        );
+        const inicioTurnoTs = ultimoCierreSuc?.cerrado_en
+          ? new Date(ultimoCierreSuc.cerrado_en).getTime()
+          : inicioHoyUtc;
+        const pHoy = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioTurnoTs));
         const pAyer = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc));
         const pEstaSem = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioSemanaUtc));
         const pSemPas = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
@@ -964,7 +989,7 @@ const [modalInfo, setModalInfo] = useState(null);
         const mapaP = {
           activos: { titulo: 'En cocina (entrantes)', lista: pActivos },
           con_rider: { titulo: 'Con Rider (en ruta / por liquidar)', lista: pConRider },
-          hoy: { titulo: 'Hoy', lista: pHoy },
+         hoy: { titulo: 'Turno actual (desde último cierre)', lista: pHoy },
           ayer: { titulo: 'Ayer', lista: pAyer },
           esta_semana: { titulo: 'Esta semana', lista: pEstaSem },
           semana_pasada: { titulo: 'Semana pasada', lista: pSemPas },
@@ -1027,7 +1052,7 @@ const [modalInfo, setModalInfo] = useState(null);
                        {[
               { id: 'activos', titulo: '🔥 En cocina (nuevos)', cant: pActivos.length },
               { id: 'con_rider', titulo: '🛵 Con Rider (ruta)', cant: pConRider.length },
-              { id: 'hoy', titulo: 'Hoy (se renueva 11 PM)', cant: pHoy.length },
+              { id: 'hoy', titulo: 'Turno actual (cierre caja)', cant: pHoy.length },
               { id: 'ayer', titulo: 'Ayer', cant: pAyer.length },
               { id: 'esta_semana', titulo: 'Esta semana', cant: pEstaSem.length },
               { id: 'semana_pasada', titulo: 'Semana pasada', cant: pSemPas.length },
@@ -2033,7 +2058,63 @@ const [modalInfo, setModalInfo] = useState(null);
     <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.yape} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, yape: v })} />
     <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.plin} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, plin: v })} />
    <TextInput style={styles.campo} placeholder="PIN Tablet Recepción (ej. 1234)" placeholderTextColor="#6B7280" keyboardType="numeric" maxLength={6} value={editandoSucursal.pin_recepcion || ''} onChangeText={(v) => setEditandoSucursal({ ...editandoSucursal, pin_recepcion: v })} />
-  
+                <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginBottom: 8 }}>
+                  👤 CAJEROS DE ESTA SUCURSAL (TURNO TABLET)
+                </Text>
+                {cajerosSucursal.filter(c => String(c.sucursal_id) === String(sucursalDetalle.id)).map((c) => (
+                  <View key={c.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12151C', padding: 10, borderRadius: 8, marginBottom: 6 }}>
+                    <View>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{c.nombre_cajero}</Text>
+                      <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Usuario: {c.usuario} • Clave: {c.password}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        await fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal?id=eq.${c.id}`, {
+                          method: 'DELETE',
+                          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+                        });
+                        await cargarCajerosYCierres();
+                      }}
+                      style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 11 }}>Eliminar</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                <TextInput style={styles.campo} placeholder="Nombre del cajero (ej. María López)" placeholderTextColor="#6B7280" value={nuevoCajero.nombre} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, nombre: v })} />
+                <TextInput style={styles.campo} placeholder="Usuario único (ej. maria_lurin)" placeholderTextColor="#6B7280" autoCapitalize="none" value={nuevoCajero.usuario} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, usuario: v })} />
+                <TextInput style={styles.campo} placeholder="Contraseña de turno" placeholderTextColor="#6B7280" value={nuevoCajero.password} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, password: v })} />
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (!nuevoCajero.nombre.trim() || !nuevoCajero.usuario.trim() || !nuevoCajero.password.trim()) {
+                      return mostrarAviso('Faltan datos', 'Completa nombre, usuario y contraseña del cajero.');
+                    }
+                    const r = await fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                      body: JSON.stringify({
+                        sucursal_id: sucursalDetalle.id,
+                        nombre_cajero: nuevoCajero.nombre.trim(),
+                        usuario: nuevoCajero.usuario.trim().toLowerCase(),
+                        password: nuevoCajero.password.trim(),
+                        activo: true
+                      })
+                    });
+                    if (r.ok) {
+                      setNuevoCajero({ nombre: '', usuario: '', password: '' });
+                      await cargarCajerosYCierres();
+                      mostrarAviso('Cajero agregado', 'El cajero ya puede iniciar turno en la tablet.');
+                    } else {
+                      mostrarAviso('Error', 'Ese usuario ya existe o no se pudo guardar.');
+                    }
+                  }}
+                  style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO, borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+                >
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>➕ AGREGAR CAJERO A ESTA SEDE</Text>
+                </TouchableOpacity>
+              </View>
+
                 <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
                   {sucursalDetalle.latitud && sucursalDetalle.longitud
@@ -2439,65 +2520,88 @@ const [modalInfo, setModalInfo] = useState(null);
         </TouchableOpacity>
 )}
 
-        {vistaHistorial === 'cierre' && (() => {
-          const pedidosDiaSuc = (pedidos || []).filter((p) => {
-            if (p.estado === 'Cancelado') return false;
-            if (String(p.sucursal_id ?? '1') !== String(sucursalCierre)) return false;
-            const fPeru = new Date(new Date(p.creado_en).getTime() - 5 * 3600 * 1000).toISOString().split('T')[0];
-            return fPeru === fechaCierre;
-          });
+                  {vistaHistorial === 'cierre' && (() => {
+            const ultimoCierreLocal = cierresHistorial.find(c => String(c.sucursal_id) === String(sucursalCierre));
+            const corteTurnoTs = ultimoCierreLocal?.cerrado_en ? new Date(ultimoCierreLocal.cerrado_en).getTime() : 0;
 
-          let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
-          pedidosDiaSuc.forEach((p) => {
-            const tot = Number(p.total || 0);
-            const prop = Number(p.propina || 0);
-            const met = (p.metodo_pago || '').toLowerCase();
-            if (met.includes('efectivo')) vEfectivo += tot;
-            else if (met.includes('yape') || met.includes('plin')) { vYapePlin += tot; vPropinasDig += prop; }
-            else { vTarjeta += tot; vPropinasDig += prop; }
-          });
+            const pedidosDiaSuc = (pedidos || []).filter((p) => {
+              if (p.estado === 'Cancelado') return false;
+              if (String(p.sucursal_id ?? '1') !== String(sucursalCierre)) return false;
+              const tsPed = new Date(p.creado_en).getTime();
+              if (corteTurnoTs > 0) return tsPed > corteTurnoTs;
+              const fPeru = new Date(tsPed - 3 * 3600 * 1000).toISOString().split('T')[0];
+              return fPeru === fechaCierre;
+            });
 
-          const adelantosEf = (movsPersonal || [])
-            .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').toUpperCase() === 'ADELANTO')
-            .reduce((acc, m) => acc + Number(m.monto || 0), 0);
+            let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
+            pedidosDiaSuc.forEach((p) => {
+              const tot = Number(p.total || 0);
+              const prop = Number(p.propina || 0);
+              const met = (p.metodo_pago || '').toLowerCase();
+              if (met.includes('efectivo')) vEfectivo += tot;
+              else if (met.includes('yape') || met.includes('plin')) { vYapePlin += tot; vPropinasDig += prop; }
+              else { vTarjeta += tot; vPropinasDig += prop; }
+            });
 
-          const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
-          const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
+            const adelantosEf = (movsPersonal || [])
+              .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').includes('adelanto'))
+              .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
-          const guardarCierre = async () => {
-            if (!sucursalCierre) return mostrarAviso('Aviso', 'Selecciona una sucursal.');
-            if (efectivoContado === '') return mostrarAviso('Aviso', 'Ingresa el efectivo real contado.');
-            setGuardandoCierre(true);
-            try {
-              const r = await fetch(`${SUPABASE_URL}/rest/v1/cierres_caja`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                body: JSON.stringify({
-                  sucursal_id: Number(sucursalCierre),
-                  fecha: fechaCierre,
-                  monto_inicial: Number(montoInicial || 0),
-                  ventas_efectivo: vEfectivo,
-                  ventas_yape_plin: vYapePlin,
-                  ventas_tarjeta: vTarjeta,
-                  adelantos_efectivo: adelantosEf,
-                  efectivo_esperado: esperado,
-                  efectivo_real_contado: Number(efectivoContado),
-                  diferencia,
-                  estado: 'cerrada',
-                  observaciones: observacionesCierre
-                })
-              });
-              if (r.ok) {
-                mostrarAviso('Caja Cerrada', 'El cierre diario se registró correctamente.');
-                setCierreGuardadoHoy({ ok: true });
-              } else {
-                mostrarAviso('Error', 'No se pudo guardar el cierre.');
+            const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
+            const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
+
+            const verificarArqueoParcial = () => {
+              if (efectivoContado === '') return mostrarAviso('Arqueo Parcial', 'Ingresa primero el efectivo contado en caja para verificar el cuadre.');
+              const estadoCuadre = diferencia === 0
+                ? '✅ CAJA CUADRADA AL 100%'
+                : diferencia > 0
+                  ? `⚠️ SOBRANTE EN CAJA: +S/ ${diferencia.toFixed(2)}`
+                  : `🚨 FALTANTE EN CAJA: -S/ ${Math.abs(diferencia).toFixed(2)}`;
+              mostrarAviso(
+                `🔍 Arqueo Parcial (${sucursalTablet?.cajero_nombre || 'Admin'})`,
+                `Pedidos en turno: ${pedidosDiaSuc.length}\nEfectivo esperado: S/ ${esperado.toFixed(2)}\nEfectivo contado: S/ ${Number(efectivoContado).toFixed(2)}\n\n${estadoCuadre}\n\n(El turno sigue abierto)`
+              );
+            };
+
+            const guardarCierre = async () => {
+              if (!sucursalCierre) return mostrarAviso('Aviso', 'Selecciona una sucursal.');
+              if (efectivoContado === '') return mostrarAviso('Aviso', 'Ingresa el efectivo real contado.');
+              setGuardandoCierre(true);
+              try {
+                const ahoraIso = new Date().toISOString();
+                const r = await fetch(`${SUPABASE_URL}/rest/v1/cierres_caja`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                  body: JSON.stringify({
+                    sucursal_id: Number(sucursalCierre),
+                    fecha: fechaCierre,
+                    monto_inicial: Number(montoInicial || 0),
+                    ventas_efectivo: vEfectivo,
+                    ventas_yape_plin: vYapePlin,
+                    ventas_tarjeta: vTarjeta,
+                    adelantos_efectivo: adelantosEf,
+                    efectivo_esperado: esperado,
+                    efectivo_real_contado: Number(efectivoContado),
+                    diferencia,
+                    estado: 'cerrado',
+                    cajero_nombre: sucursalTablet?.cajero_nombre || 'Administrador',
+                    cerrado_en: ahoraIso,
+                    observaciones: observacionesCierre
+                  })
+                });
+                if (r.ok) {
+                  setEfectivoContado('');
+                  setObservacionesCierre('');
+                  await cargarCajerosYCierres();
+                  mostrarAviso('Turno Cerrado', 'El cierre de caja se registró y el contador de pedidos del turno se reinició a 0.');
+                } else {
+                  mostrarAviso('Error', 'No se pudo guardar el cierre.');
+                }
+              } catch (e) {
+                mostrarAviso('Error', e.message);
               }
-            } catch (e) {
-              mostrarAviso('Error', e.message);
-            }
-            setGuardandoCierre(false);
-          };
+              setGuardandoCierre(false);
+            };
 
           return (
             <View style={[styles.tarjetaPedido, { borderColor: DORADO, marginBottom: 14 }]}>
@@ -2577,6 +2681,12 @@ const [modalInfo, setModalInfo] = useState(null);
                 value={observacionesCierre}
                 onChangeText={setObservacionesCierre}
               />
+                <TouchableOpacity
+                  onPress={verificarArqueoParcial}
+                  style={{ backgroundColor: '#1E293B', borderWidth: 1.5, borderColor: DORADO, borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginBottom: 10 }}
+                >
+                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>🔍 ARQUEO DE CAJA (VERIFICAR SIN CERRAR)</Text>
+                </TouchableOpacity>
 
               {cierreGuardadoHoy ? (
                 <View style={{ padding: 12, borderRadius: 10, backgroundColor: '#1F2937', alignItems: 'center' }}>
