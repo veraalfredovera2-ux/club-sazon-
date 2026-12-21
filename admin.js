@@ -491,8 +491,7 @@ const [modalInfo, setModalInfo] = useState(null);
           </View>
         </Modal>
       )}
-
-      </Modal>
+        
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             
       <View style={styles.tarjeta}>
