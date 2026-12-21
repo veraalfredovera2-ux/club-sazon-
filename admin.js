@@ -93,6 +93,8 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [verHistorialCierres, setVerHistorialCierres] = useState(false);
   const [sucursalFiltroCierres, setSucursalFiltroCierres] = useState('todas');
   const [cierreExpandidoId, setCierreExpandidoId] = useState(null);
+    const [entregaRiderInput, setEntregaRiderInput] = useState({});
+  const [ridersRendidosTurno, setRidersRendidosTurno] = useState({});
   
   const cargarCajerosYCierres = async () => {
     try {
@@ -410,7 +412,7 @@ const [modalInfo, setModalInfo] = useState(null);
   ];
 
   return (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingBottom: 110 }]}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingTop: 36, paddingBottom: 110 }]}>
       {imgPreview && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.92)', zIndex: 99, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
           <Image source={{ uri: imgPreview }} style={{ width: '100%', height: 420, borderRadius: 16, resizeMode: 'contain' }} />
@@ -2636,22 +2638,51 @@ const [modalInfo, setModalInfo] = useState(null);
               const fPeru = new Date(tsPed - 3 * 3600 * 1000).toISOString().split('T')[0];
               return fPeru === fechaCierre;
             });
-
             let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
+            const mapaRidersTurno = {};
             pedidosDiaSuc.forEach((p) => {
               const tot = Number(p.total || 0);
               const prop = Number(p.propina || 0);
               const met = (p.metodo_pago || '').toLowerCase();
-              if (met.includes('efectivo')) vEfectivo += tot;
-              else if (met.includes('yape') || met.includes('plin')) { vYapePlin += tot; vPropinasDig += prop; }
-              else { vTarjeta += tot; vPropinasDig += prop; }
+              const tieneRider = Boolean(p.rider_id || p.rider_nombre);
+
+              if (met.includes('efectivo')) {
+                if (tieneRider) {
+                  const rKey = String(p.rider_id || p.rider_nombre);
+                  if (!mapaRidersTurno[rKey]) {
+                    mapaRidersTurno[rKey] = {
+                      key: rKey,
+                      rider_id: p.rider_id || null,
+                      nombre: p.rider_nombre || 'Motorizado',
+                      debe: 0,
+                      pedidos: 0
+                    };
+                  }
+                  mapaRidersTurno[rKey].debe += tot;
+                  mapaRidersTurno[rKey].pedidos += 1;
+                } else {
+                  vEfectivo += tot;
+                }
+              } else if (met.includes('yape') || met.includes('plin')) {
+                vYapePlin += tot;
+                vPropinasDig += prop;
+              } else {
+                vTarjeta += tot;
+                vPropinasDig += prop;
+              }
             });
+
+            const listaRidersTurno = Object.values(mapaRidersTurno);
+            const efectivoRidersEntregado = listaRidersTurno.reduce(
+              (acc, r) => acc + Number(ridersRendidosTurno[r.key] || 0),
+              0
+            );
 
             const adelantosEf = (movsPersonal || [])
               .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').includes('adelanto'))
               .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
-            const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
+            const esperado = Number(montoInicial || 0) + vEfectivo + efectivoRidersEntregado - adelantosEf;
             const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
 
             const verificarArqueoParcial = () => {
@@ -2739,6 +2770,8 @@ const [modalInfo, setModalInfo] = useState(null);
                   }
                   setEfectivoContado('');
                   setObservacionesCierre('');
+                  setRidersRendidosTurno({});
+                  setEntregaRiderInput({});
                   await cargarCajerosYCierres();
                   if (typeof cargarTablas === 'function') await cargarTablas();
                   mostrarAviso(
@@ -2776,6 +2809,86 @@ const [modalInfo, setModalInfo] = useState(null);
                   );
                 })}
               </View>
+                {listaRidersTurno.length > 0 && (
+                  <View style={{ backgroundColor: '#181C24', borderWidth: 1.5, borderColor: '#3B82F6', borderRadius: 14, padding: 12, marginBottom: 12 }}>
+                    <Text style={{ color: '#60A5FA', fontSize: 12, fontWeight: '900', marginBottom: 4 }}>
+                      🛵 RENDICIÓN DE EFECTIVO DE MOTORIZADOS
+                    </Text>
+                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 10 }}>
+                      Registra cuánto efectivo entregó cada repartidor. Si entrega menos, el faltante se descuenta al motorizado (no a caja).
+                    </Text>
+                    {listaRidersTurno.map((rItem) => {
+                      const yaRendido = ridersRendidosTurno[rItem.key] !== undefined;
+                      const valIngresado = entregaRiderInput[rItem.key] ?? '';
+                      return (
+                        <View key={rItem.key} style={{ backgroundColor: '#12151C', borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: yaRendido ? '#16A34A' : '#2D3545' }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                            <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>🛵 {rItem.nombre} ({rItem.pedidos} ped.)</Text>
+                            <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>Debe: S/ {rItem.debe.toFixed(2)}</Text>
+                          </View>
+                          {yaRendido ? (
+                            <Text style={{ color: '#4ADE80', fontSize: 11, fontWeight: '800' }}>
+                              ✅ Entregó en caja: S/ {Number(ridersRendidosTurno[rItem.key]).toFixed(2)}
+                              {Number(ridersRendidosTurno[rItem.key]) < rItem.debe
+                                ? ` (Faltante S/ ${(rItem.debe - Number(ridersRendidosTurno[rItem.key])).toFixed(2)} descontado al motorizado)`
+                                : ' (Completo)'}
+                            </Text>
+                          ) : (
+                            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                              <TextInput
+                                style={[styles.campo, { flex: 1, marginBottom: 0 }]}
+                                placeholder={`Monto entregado (ej. ${rItem.debe.toFixed(2)})`}
+                                placeholderTextColor="#6B7280"
+                                keyboardType="decimal-pad"
+                                value={valIngresado}
+                                onChangeText={(t) => setEntregaRiderInput({ ...entregaRiderInput, [rItem.key]: t })}
+                              />
+                              <TouchableOpacity
+                                onPress={async () => {
+                                  if (valIngresado === '') return mostrarAviso('Aviso', 'Ingresa el monto entregado por el motorizado.');
+                                  const entregado = Number(valIngresado);
+                                  const faltanteRider = Number((rItem.debe - entregado).toFixed(2));
+                                  if (faltanteRider > 0) {
+                                    const nBusq = rItem.nombre.trim().toLowerCase();
+                                    const empRider = (personalLista || []).find(emp => {
+                                      const nEmp = String(emp.nombre || '').trim().toLowerCase();
+                                      return nEmp === nBusq || nEmp.includes(nBusq) || nBusq.includes(nEmp);
+                                    });
+                                    if (empRider) {
+                                      await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                                        body: JSON.stringify({
+                                          personal_id: empRider.id,
+                                          sucursal_id: Number(sucursalCierre),
+                                          fecha: fechaCierre,
+                                          tipo: 'adelanto',
+                                          monto: faltanteRider,
+                                          motivo: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
+                                        })
+                                      });
+                                      if (typeof cargarTablas === 'function') await cargarTablas();
+                                    }
+                                  }
+                                  setRidersRendidosTurno({ ...ridersRendidosTurno, [rItem.key]: entregado });
+                                  mostrarAviso(
+                                    'Entrega Registrada',
+                                    faltanteRider > 0
+                                      ? `Se sumaron S/ ${entregado.toFixed(2)} a la caja y se descontó automáticamente el faltante de S/ ${faltanteRider.toFixed(2)} al motorizado ${rItem.nombre}.`
+                                      : `Se sumaron S/ ${entregado.toFixed(2)} completos de ${rItem.nombre} a la caja.`
+                                  );
+                                }}
+                                style={{ backgroundColor: '#16A34A', paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10 }}
+                              >
+                                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>✅ REGISTRAR</Text>
+                              </TouchableOpacity>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
 
               <TextInput
                 style={styles.campo}
