@@ -132,11 +132,16 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
       setCargandoSwitchCom(null);
     }
   };
-  
-  useEffect(() => {
+    useEffect(() => {
+    if (sucursalTablet?.id) {
+      setSucursalFiltroPed(String(sucursalTablet.id));
+      return;
+    }
     AsyncStorage.getItem('cs_admin_sucursal_ped')
       .then(val => { if (val) setSucursalFiltroPed(val); })
       .catch(() => {});
+  }, [sucursalTablet?.id]);
+
   }, []);
 
   const cambiarSucursalFiltroPed = (idSuc) => {
