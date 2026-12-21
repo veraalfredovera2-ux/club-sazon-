@@ -2678,6 +2678,7 @@ const [modalInfo, setModalInfo] = useState(null);
         )}
           </View>
         )}
+</View>
       );
       })()}
 
