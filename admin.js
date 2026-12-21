@@ -142,7 +142,6 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
       .catch(() => {});
   }, [sucursalTablet?.id]);
 
-  }, []);
 
   const cambiarSucursalFiltroPed = (idSuc) => {
     setSucursalFiltroPed(idSuc);
