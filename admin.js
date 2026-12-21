@@ -926,13 +926,13 @@ const [modalInfo, setModalInfo] = useState(null);
           return [...nuevosPend, ...enProceso, ...completados];
         };
 
-        const pActivos = ordenarCola(pendientes);
-        const pHoy = ordenarCola(pedidos.filter(p => tsP(p) >= inicioHoyUtc));
-        const pAyer = ordenarCola(pedidos.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc));
-        const pEstaSem = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaUtc));
-        const pSemPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
-        const pEsteMes = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesUtc));
-        const pMesPas = ordenarCola(pedidos.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
+                const pActivos = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado'));
+        const pHoy = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioHoyUtc));
+        const pAyer = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioAyerUtc && tsP(p) < inicioHoyUtc));
+        const pEstaSem = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioSemanaUtc));
+        const pSemPas = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioSemanaPasadaUtc && tsP(p) < inicioSemanaUtc));
+        const pEsteMes = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioMesUtc));
+        const pMesPas = ordenarCola(pedidosFiltradosSuc.filter(p => tsP(p) >= inicioMesPasadoUtc && tsP(p) < inicioMesUtc));
         const pCancelados = pedidosFiltradosSuc.filter(p => p.estado === 'Cancelado').sort((a, b) => tsP(b) - tsP(a));
 
         const mapaP = {
