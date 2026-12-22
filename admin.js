@@ -2731,8 +2731,33 @@ const [modalInfo, setModalInfo] = useState(null);
               const fPeru = new Date(tsPed - 3 * 3600 * 1000).toISOString().split('T')[0];
               return fPeru === fechaCierre;
             });
-            let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
+                        let vEfectivo = 0, vYapePlin = 0, vTarjeta = 0, vPropinasDig = 0;
             const mapaRidersTurno = {};
+
+            (pedidos || []).forEach((p) => {
+              if (p.estado === 'Cancelado') return;
+              if (String(p.sucursal_id ?? '1') !== String(sucursalCierre)) return;
+              const tot = Number(p.total || 0);
+              const met = (p.metodo_pago || '').toLowerCase();
+              const tieneRider = Boolean(p.rider_id || p.rider_nombre);
+              if (met.includes('efectivo') && tieneRider && !p.efectivo_rendido) {
+                const rKey = String(p.rider_id || p.rider_nombre);
+                if (!mapaRidersTurno[rKey]) {
+                  mapaRidersTurno[rKey] = {
+                    key: rKey,
+                    rider_id: p.rider_id || null,
+                    nombre: p.rider_nombre || 'Motorizado',
+                    debe: 0,
+                    pedidos: 0,
+                    idsPedidos: []
+                  };
+                }
+                mapaRidersTurno[rKey].debe += tot;
+                mapaRidersTurno[rKey].pedidos += 1;
+                if (p.id) mapaRidersTurno[rKey].idsPedidos.push(p.id);
+              }
+            });
+
             pedidosDiaSuc.forEach((p) => {
               const tot = Number(p.total || 0);
               const prop = Number(p.propina || 0);
@@ -2740,22 +2765,7 @@ const [modalInfo, setModalInfo] = useState(null);
               const tieneRider = Boolean(p.rider_id || p.rider_nombre);
 
               if (met.includes('efectivo')) {
-                if (tieneRider) {
-                  const rKey = String(p.rider_id || p.rider_nombre);
-                  if (!mapaRidersTurno[rKey]) {
-                    mapaRidersTurno[rKey] = {
-                      key: rKey,
-                      rider_id: p.rider_id || null,
-                      nombre: p.rider_nombre || 'Motorizado',
-                      debe: 0,
-                      pedidos: 0
-                    };
-                  }
-                  mapaRidersTurno[rKey].debe += tot;
-                  mapaRidersTurno[rKey].pedidos += 1;
-                } else {
-                  vEfectivo += tot;
-                }
+                if (!tieneRider) vEfectivo += tot;
               } else if (met.includes('yape') || met.includes('plin')) {
                 vYapePlin += tot;
                 vPropinasDig += prop;
@@ -2968,10 +2978,18 @@ const [modalInfo, setModalInfo] = useState(null);
                                       onChangeText={(t) => setEntregaRiderInput({ ...entregaRiderInput, [rItem.key]: t })}
                                     />
                                     <TouchableOpacity
-                                      onPress={async () => {
-                                        if (valIngresado === '') return mostrarAviso('Aviso', 'Ingresa el monto entregado por el motorizado.');
-                                        const entregado = Number(valIngresado);
-                                        const faltanteRider = Number((rItem.debe - entregado).toFixed(2));
+                                                                          onPress={async () => {
+                                      if (valIngresado === '') return mostrarAviso('Aviso', 'Ingresa el monto entregado por el motorizado.');
+                                      const entregado = Number(valIngresado);
+                                      const faltanteRider = Number((rItem.debe - entregado).toFixed(2));
+                                      try {
+                                        if (Array.isArray(rItem.idsPedidos) && rItem.idsPedidos.length > 0) {
+                                          await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=in.(${rItem.idsPedidos.join(',')})`, {
+                                            method: 'PATCH',
+                                            headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                                            body: JSON.stringify({ efectivo_rendido: true })
+                                          });
+                                        }
                                         if (faltanteRider > 0) {
                                           const nBusq = rItem.nombre.trim().toLowerCase();
                                           const empRider = (personalLista || []).find(emp => {
@@ -2991,17 +3009,21 @@ const [modalInfo, setModalInfo] = useState(null);
                                                 motivo: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
                                               })
                                             });
-                                            if (typeof cargarTablas === 'function') await cargarTablas();
                                           }
                                         }
                                         setRidersRendidosTurno({ ...ridersRendidosTurno, [rItem.key]: entregado });
+                                        if (typeof cargarTablas === 'function') await cargarTablas();
                                         mostrarAviso(
                                           'Entrega Registrada',
                                           faltanteRider > 0
                                             ? `Se sumaron S/ ${entregado.toFixed(2)} a caja y se descontó el faltante de S/ ${faltanteRider.toFixed(2)} al motorizado ${rItem.nombre}.`
                                             : `Se sumaron S/ ${entregado.toFixed(2)} completos de ${rItem.nombre} a caja.`
                                         );
-                                      }}
+                                      } catch (e) {
+                                        mostrarAviso('Error', 'No se pudo registrar la rendición del motorizado.');
+                                      }
+                                    }}
+
                                       style={{ backgroundColor: '#16A34A', paddingHorizontal: 11, paddingVertical: 9, borderRadius: 9 }}
                                     >
                                       <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>✅ OK</Text>
