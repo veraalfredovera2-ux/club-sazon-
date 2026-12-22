@@ -106,7 +106,7 @@ const [busqRiderCaja, setBusqRiderCaja] = useState('');
   const [posMesa, setPosMesa] = useState('');
   const [posCliente, setPosCliente] = useState('');
   const [posMetodoPago, setPosMetodoPago] = useState('Efectivo');
-  const [posEnviando, setPosEnviando] = useState(false);
+    const [productosPos, setProductosPos] = useState([]);
     
   const cargarCajerosYCierres = async () => {
     try {
@@ -118,6 +118,9 @@ const [busqRiderCaja, setBusqRiderCaja] = useState('');
       const lCier = await rCierres.json();
       if (Array.isArray(lCaj)) setCajerosSucursal(lCaj);
       if (Array.isArray(lCier)) setCierresHistorial(lCier);
+            const rPrPos = await fetch(`${SUPABASE_URL}/rest/v1/productos?order=nombre.asc`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
+      const lPrPos = await rPrPos.json();
+      if (Array.isArray(lPrPos)) setProductosPos(lPrPos);
     } catch (e) {}
   };
 
@@ -574,14 +577,14 @@ const [modalInfo, setModalInfo] = useState(null);
             </View>
           )}
       {sec === 'pos' && (() => {
-        const listaProdsPos = (Array.isArray(prodsAdmin) ? prodsAdmin : []).filter(pr =>
+    const listaProdsPos = (Array.isArray(productosPos) ? productosPos : []).filter(pr =>
           pr.disponible !== false &&
           (!posBusq.trim() || String(pr.nombre || '').toLowerCase().includes(posBusq.trim().toLowerCase()))
         );
         const itemsCarritoPos = Object.entries(posCarrito)
           .filter(([, cant]) => Number(cant) > 0)
           .map(([idStr, cant]) => {
-            const prod = (Array.isArray(prodsAdmin) ? prodsAdmin : []).find(x => String(x.id) === String(idStr));
+            const listaProdsPos = (Array.isArray(productosPos) ? productosPos : []).filter(pr =>
             return prod ? { prod, cant: Number(cant), sub: Number(prod.precio || 0) * Number(cant) } : null;
           })
           .filter(Boolean);
