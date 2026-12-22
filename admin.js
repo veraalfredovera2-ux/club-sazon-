@@ -106,6 +106,7 @@ const [busqRiderCaja, setBusqRiderCaja] = useState('');
   const [posMesa, setPosMesa] = useState('');
   const [posCliente, setPosCliente] = useState('');
   const [posMetodoPago, setPosMetodoPago] = useState('Efectivo');
+      const [posEnviando, setPosEnviando] = useState(false);
     const [productosPos, setProductosPos] = useState([]);
     
   const cargarCajerosYCierres = async () => {
