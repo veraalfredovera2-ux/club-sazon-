@@ -584,7 +584,7 @@ const [modalInfo, setModalInfo] = useState(null);
         const itemsCarritoPos = Object.entries(posCarrito)
           .filter(([, cant]) => Number(cant) > 0)
           .map(([idStr, cant]) => {
-            const listaProdsPos = (Array.isArray(productosPos) ? productosPos : []).filter(pr =>
+        const prod = (Array.isArray(productosPos) ? productosPos : []).find(x => String(x.id) === String(idStr));
             return prod ? { prod, cant: Number(cant), sub: Number(prod.precio || 0) * Number(cant) } : null;
           })
           .filter(Boolean);
