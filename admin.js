@@ -1214,6 +1214,20 @@ const [modalInfo, setModalInfo] = useState(null);
                       </View>
                     )}
                     <Text style={{ color: DORADO, fontSize: 16, fontWeight: '900', marginTop: 8 }}>Total: S/ {Number(p.total).toFixed(2)}</Text>
+                      {(p.estado === 'Entregado' || p.estado === 'Completado') && Boolean(p.rider_id || p.rider_nombre) && (
+                        <View style={{ backgroundColor: p.efectivo_rendido ? '#052E16' : '#1E293B', borderWidth: 1, borderColor: p.efectivo_rendido ? '#16A34A' : DORADO, borderRadius: 8, padding: 8, marginTop: 6, marginBottom: 4 }}>
+                          <Text style={{ color: '#4ADE80', fontSize: 11, fontWeight: '900' }}>
+                            📦 EL CLIENTE YA RECIBIÓ EL PEDIDO
+                          </Text>
+                          {String(p.metodo_pago || '').toLowerCase().includes('efectivo') && (
+                            <Text style={{ color: p.efectivo_rendido ? '#86EFAC' : '#FDE047', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+                              {p.efectivo_rendido
+                                ? `✅ Efectivo entregado en caja (${p.rider_nombre || 'Rider'})`
+                                : `💵 EFECTIVO POR ENTREGAR EN CAJA: S/ ${Number(p.total || 0).toFixed(2)} (${p.rider_nombre || 'Rider asignado'})`}
+                            </Text>
+                          )}
+                        </View>
+                      )}
                                                       {(() => {
                     const notasTxt = String(p.notas || '');
                     const matchProp = notasTxt.match(/COMPROBANTE_PROPINA:\s*(data:image\/[^|\s]+|https?:\/\/[^|\s]+)/i);
@@ -2775,18 +2789,18 @@ const [modalInfo, setModalInfo] = useState(null);
               }
             });
 
-            const listaRidersTurno = Object.values(mapaRidersTurno);
+                        const listaRidersTurno = Object.values(mapaRidersTurno);
             const efectivoRidersEntregado = listaRidersTurno.reduce(
               (acc, r) => acc + Number(ridersRendidosTurno[r.key] || 0),
               0
             );
+            vEfectivo += efectivoRidersEntregado;
 
             const adelantosEf = (movsPersonal || [])
-              .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').includes('adelanto'))
+              .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').toLowerCase().includes('adelanto'))
               .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
-            const esperado = Number(montoInicial || 0) + vEfectivo + efectivoRidersEntregado - adelantosEf;
-            const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
+            const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
 
             const verificarArqueoParcial = () => {
               if (efectivoContado === '') return mostrarAviso('Arqueo Parcial', 'Ingresa primero el efectivo contado en caja para verificar el cuadre.');
@@ -2987,7 +3001,7 @@ const [modalInfo, setModalInfo] = useState(null);
                                           await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=in.(${rItem.idsPedidos.join(',')})`, {
                                             method: 'PATCH',
                                             headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                                            body: JSON.stringify({ efectivo_rendido: true, estado_rider: 'Liquidado' })
+                                            body: JSON.stringify({ efectivo_rendido: true, estado_rider: 'Liquidado en caja' })
                                           });
                                         }
                                                                                 if (faltanteRider > 0) {
@@ -2997,17 +3011,20 @@ const [modalInfo, setModalInfo] = useState(null);
                                             return nEmp === nBusq || nEmp.includes(nBusq) || nBusq.includes(nEmp);
                                           });
                                           if (empRider) {
-                                            await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
-                                              method: 'POST',
-                                              headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                                              body: JSON.stringify({
-                                                trabajador_id: empRider.id,
-                                                fecha: fechaCierre,
-                                                tipo: 'ADELANTO',
-                                                monto: faltanteRider,
-                                                nota: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
-                                              })
-                                            });
+                                            await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+  body: JSON.stringify({
+    trabajador_id: empRider.id,
+    sucursal_id: Number(sucursalCierre),
+    fecha: fechaCierre,
+    tipo: 'ADELANTO',
+    monto: faltanteRider,
+    nota: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`,
+    liquidado: false
+  })
+});
+
                                           }
                                         }
                                         setRidersRendidosTurno({ ...ridersRendidosTurno, [rItem.key]: entregado });
@@ -3373,7 +3390,7 @@ const [modalInfo, setModalInfo] = useState(null);
                 const feriadosTrab = movsActivos.filter(m => m.tipo === 'FERIADO').length;
                 const faltas = movsActivos.filter(m => m.tipo === 'FALTA').length;
                 const efectivoCaja = (Array.isArray(pedidos) ? pedidos : [])
-  .filter(p => String(p.rider_id) === String(emp.id) && p.estado === 'Completado' && p.metodo_pago === 'Efectivo' && p.estado_rider !== 'Liquidado en caja')
+  .filter(p => String(p.rider_id) === String(emp.id) && p.estado === 'Completado' && p.metodo_pago === 'Efectivo' && p.estado_rider !== 'Liquidado en caja' && !p.efectivo_rendido)
   .reduce((a, b) => a + Number(b.total || 0), 0);
 const netoPagar = Math.max(0, sueldoBase + totalBonosFeriados - totalAdelantos - totalDescuentos - efectivoCaja);
                 const nombreSede = sucursalesAdmin.find(s => String(s.id) === String(emp.sucursal_id || 1))?.nombre || `Sede #${emp.sucursal_id || 1}`;
