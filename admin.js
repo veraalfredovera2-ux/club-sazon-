@@ -35,7 +35,9 @@ function IconoAdminGrid({ tipo }) {
     return <Ionicons name={mapaIconos[tipo] || 'apps-outline'} size={24} color={ROJO} />;
 }
 
-export function VistaAdmin({ pedidos, recargar, cerrarSesion, sucursalTablet = null }) {
+  export function VistaAdmin({ pedidos: pedidosProp, recargar, cerrarSesion, sucursalTablet = null }) {
+    const [pedidosLocales, setPedidosLocales] = useState([]);
+  const pedidos = (Array.isArray(pedidosProp) && pedidosProp.length > 0) ? pedidosProp : pedidosLocales;
   const [sec, setSec] = useState(sucursalTablet ? 'pedidos' : 'inicio');
   const [catalogo, setCatalogo] = useState([]);
   const [promos, setPromos] = useState([]);
@@ -44,7 +46,7 @@ export function VistaAdmin({ pedidos, recargar, cerrarSesion, sucursalTablet = n
   const [subTabPremios, setSubTabPremios] = useState('canjes');
   const [periodoCanje, setPeriodoCanje] = useState('hoy');
   const [periodoVenta, setPeriodoVenta] = useState('hoy');
-  const [periodoPedido, setPeriodoPedido] = useState('activos');
+  const [periodosPro, setPeriodosPro] = useState('activos');
   const [riders, setRiders] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [busqCli, setBusqCli] = useState('');
@@ -212,7 +214,7 @@ const [modalInfo, setModalInfo] = useState(null);
   const [cantidadesExcel, setCantidadesExcel] = useState({}); // { [insumoId]: '20' }
   const [deliveryExcel, setDeliveryExcel] = useState({}); // { [insumoId]: true/false }
   const [guardandoRecetaExcel, setGuardandoRecetaExcel] = useState(false);
-
+  
   // Rellena las casillas de la tabla automáticamente al elegir un plato
   useEffect(() => {
     if (!prodSeleccionadoCostos) return;
@@ -310,6 +312,10 @@ const [modalInfo, setModalInfo] = useState(null);
       setMovsPersonal(Array.isArray(movsRes) ? movsRes : []);
       if (cPagos) setCfg(prev => ({ ...prev, ...cPagos }));
       cargarSucursales().then(s => setSucursalesAdmin(Array.isArray(s) ? s : [])).catch(() => setSucursalesAdmin([]));
+            const rPedsDirect = await fetch(`${SUPABASE_URL}/rest/v1/pedidos?order=id.desc&limit=300`, { headers: hdrs, cache: 'no-store' });
+      const dPedsDirect = await rPedsDirect.json();
+      if (Array.isArray(dPedsDirect)) setPedidosLocales(dPedsDirect);
+      
     } catch (e) {}
   }
 
