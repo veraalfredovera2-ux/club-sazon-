@@ -100,7 +100,14 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [ridersRendidosTurno, setRidersRendidosTurno] = useState({});
   const [verRendicionRiders, setVerRendicionRiders] = useState(true);
 const [busqRiderCaja, setBusqRiderCaja] = useState('');
-  
+    const [posCarrito, setPosCarrito] = useState({});
+  const [posBusq, setPosBusq] = useState('');
+  const [posModalidad, setPosModalidad] = useState('Mesa / Salón');
+  const [posMesa, setPosMesa] = useState('');
+  const [posCliente, setPosCliente] = useState('');
+  const [posMetodoPago, setPosMetodoPago] = useState('Efectivo');
+  const [posEnviando, setPosEnviando] = useState(false);
+    
   const cargarCajerosYCierres = async () => {
     try {
       const [rCaj, rCierres] = await Promise.all([
@@ -545,21 +552,226 @@ const [modalInfo, setModalInfo] = useState(null);
           </View>
         </View>
           {sucursalTablet && (
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
               <TouchableOpacity
                 onPress={() => setSec('pedidos')}
-                style={{ flex: 1, backgroundColor: sec === 'pedidos' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: sec === 'pedidos' ? DORADO : '#334155' }}
+                style={{ flex: 1, backgroundColor: sec === 'pedidos' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: DORADO }}
               >
-                <Text style={{ color: sec === 'pedidos' ? '#000' : '#FFF', fontWeight: '900', fontSize: 12 }}>📦 Pedidos</Text>
+                <Text style={{ color: sec === 'pedidos' ? '#000' : '#FFF', fontWeight: '900', fontSize: 11 }}>📋 Pedidos</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setSec('pos')}
+                style={{ flex: 1, backgroundColor: sec === 'pos' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: DORADO }}
+              >
+                <Text style={{ color: sec === 'pos' ? '#000' : '#FFF', fontWeight: '900', fontSize: 11 }}>🍽️ Tomar Pedido</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => { setSucursalCierre(String(sucursalTablet.id)); setVistaHistorial('cierre'); setSec('historial'); }}
-                style={{ flex: 1, backgroundColor: sec === 'historial' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: sec === 'historial' ? DORADO : '#334155' }}
+                style={{ flex: 1, backgroundColor: sec === 'historial' ? DORADO : '#181C24', paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: DORADO }}
               >
-                <Text style={{ color: sec === 'historial' ? '#000' : '#FFF', fontWeight: '900', fontSize: 12 }}>💰 Cierre de Caja</Text>
+                <Text style={{ color: sec === 'historial' ? '#000' : '#FFF', fontWeight: '900', fontSize: 11 }}>💰 Cierre Caja</Text>
               </TouchableOpacity>
             </View>
           )}
+      {sec === 'pos' && (() => {
+        const listaProdsPos = (Array.isArray(prodsAdmin) ? prodsAdmin : []).filter(pr =>
+          pr.disponible !== false &&
+          (!posBusq.trim() || String(pr.nombre || '').toLowerCase().includes(posBusq.trim().toLowerCase()))
+        );
+        const itemsCarritoPos = Object.entries(posCarrito)
+          .filter(([, cant]) => Number(cant) > 0)
+          .map(([idStr, cant]) => {
+            const prod = (Array.isArray(prodsAdmin) ? prodsAdmin : []).find(x => String(x.id) === String(idStr));
+            return prod ? { prod, cant: Number(cant), sub: Number(prod.precio || 0) * Number(cant) } : null;
+          })
+          .filter(Boolean);
+        const totalPos = itemsCarritoPos.reduce((acc, it) => acc + it.sub, 0);
+
+        const enviarPedidoPos = async () => {
+          if (itemsCarritoPos.length === 0) return mostrarAviso('Carrito vacío', 'Agrega al menos un plato para tomar el pedido.');
+          setPosEnviando(true);
+          try {
+            const codigoGen = `LOC-${Math.floor(100000 + Math.random() * 900000)}`;
+            const resumenPlatos = itemsCarritoPos.map(it => `${it.cant}x ${it.prod.nombre}`).join(', ');
+            const dirLabel = posModalidad === 'Mesa / Salón'
+              ? `🪑 MESA ${posMesa.trim() || 'S/N'} (Consumo en local)`
+              : '🛍️ PARA LLEVAR (Mostrador)';
+
+            const rPed = await fetch(`${SUPABASE_URL}/rest/v1/pedidos`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Prefer: 'return=representation',
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`
+              },
+              body: JSON.stringify({
+                codigo: codigoGen,
+                sucursal_id: Number(sucursalTablet?.id || 1),
+                cliente_nombre: posCliente.trim() || (posModalidad === 'Mesa / Salón' ? `Mesa ${posMesa.trim() || 'Local'}` : 'Cliente Mostrador'),
+                direccion: dirLabel,
+                metodo_pago: posMetodoPago,
+                total: Number(totalPos.toFixed(2)),
+                estado: 'En preparación',
+                creado_en: new Date().toISOString()
+              })
+            });
+
+            if (!rPed.ok) throw new Error('No se pudo registrar el pedido en cocina.');
+            const creadoArr = await rPed.json();
+            const pedId = Array.isArray(creadoArr) && creadoArr[0]?.id ? creadoArr[0].id : null;
+
+            if (pedId) {
+              const detallesRows = itemsCarritoPos.map(it => ({
+                pedido_id: pedId,
+                producto_id: it.prod.id,
+                nombre_producto: it.prod.nombre,
+                cantidad: it.cant,
+                precio_unitario: Number(it.prod.precio || 0),
+                subtotal: Number(it.sub.toFixed(2))
+              }));
+              await fetch(`${SUPABASE_URL}/rest/v1/pedido_detalles`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                body: JSON.stringify(detallesRows)
+              });
+            }
+
+            setPosCarrito({});
+            setPosMesa('');
+            setPosCliente('');
+            if (typeof cargarTablas === 'function') await cargarTablas();
+            if (typeof recargar === 'function') await recargar();
+            setSec('pedidos');
+            mostrarAviso('✅ Enviado a Cocina', `Pedido ${codigoGen} (${resumenPlatos}) enviado a cocina por S/ ${totalPos.toFixed(2)}.`);
+          } catch (e) {
+            mostrarAviso('Error', e.message || 'No se pudo enviar el pedido.');
+          }
+          setPosEnviando(false);
+        };
+
+        return (
+          <View>
+            <View style={[styles.tarjetaPedido, { borderColor: DORADO }]}>
+              <Text style={{ color: DORADO, fontSize: 14, fontWeight: '900', marginBottom: 8 }}>
+                🍽️ TOMAR PEDIDO EN LOCAL ({sucursalTablet?.nombre || 'Sucursal'})
+              </Text>
+
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                {['Mesa / Salón', 'Para Llevar'].map((mod) => {
+                  const sel = posModalidad === mod;
+                  return (
+                    <TouchableOpacity
+                      key={mod}
+                      onPress={() => setPosModalidad(mod)}
+                      style={{ flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', backgroundColor: sel ? DORADO : '#181C24', borderWidth: 1, borderColor: sel ? DORADO : '#334155' }}
+                    >
+                      <Text style={{ color: sel ? '#000' : '#FFF', fontSize: 12, fontWeight: '900' }}>
+                        {mod === 'Mesa / Salón' ? '🪑 Mesa / Salón' : '🛍️ Para Llevar'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                {posModalidad === 'Mesa / Salón' && (
+                  <TextInput
+                    style={[styles.campo, { flex: 1, marginBottom: 0 }]}
+                    placeholder="N° Mesa (ej. 4)"
+                    placeholderTextColor="#6B7280"
+                    value={posMesa}
+                    onChangeText={setPosMesa}
+                  />
+                )}
+                <TextInput
+                  style={[styles.campo, { flex: 2, marginBottom: 0 }]}
+                  placeholder="Nombre del cliente (opcional)"
+                  placeholderTextColor="#6B7280"
+                  value={posCliente}
+                  onChangeText={setPosCliente}
+                />
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                {['Efectivo', 'Yape / Plin', 'Tarjeta'].map((mp) => {
+                  const sel = posMetodoPago === mp;
+                  return (
+                    <TouchableOpacity
+                      key={mp}
+                      onPress={() => setPosMetodoPago(mp)}
+                      style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: sel ? '#16A34A' : '#181C24', borderWidth: 1, borderColor: sel ? '#4ADE80' : '#334155' }}
+                    >
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>{mp}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {itemsCarritoPos.length > 0 && (
+                <View style={{ backgroundColor: '#12151C', borderWidth: 1, borderColor: '#16A34A', borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                  <Text style={{ color: '#4ADE80', fontSize: 11, fontWeight: '900', marginBottom: 4 }}>
+                    🛒 RESUMEN DEL PEDIDO ({itemsCarritoPos.reduce((a, b) => a + b.cant, 0)} ítem(s)):
+                  </Text>
+                  {itemsCarritoPos.map((it) => (
+                    <View key={it.prod.id} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+                      <Text style={{ color: '#E5E7EB', fontSize: 12 }}>{it.cant}x {it.prod.nombre}</Text>
+                      <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800' }}>S/ {it.sub.toFixed(2)}</Text>
+                    </View>
+                  ))}
+                  <TouchableOpacity
+                    disabled={posEnviando}
+                    onPress={enviarPedidoPos}
+                    style={{ backgroundColor: '#16A34A', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 8 }}
+                  >
+                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>
+                      {posEnviando ? 'ENVIANDO A COCINA...' : `✅ COBRAR Y ENVIAR A COCINA • S/ ${totalPos.toFixed(2)}`}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              <TextInput
+                style={[styles.campo, { marginBottom: 8 }]}
+                placeholder="🔍 Buscar plato en la carta..."
+                placeholderTextColor="#6B7280"
+                value={posBusq}
+                onChangeText={setPosBusq}
+              />
+
+              {listaProdsPos.map((pr) => {
+                const cantActual = Number(posCarrito[pr.id] || 0);
+                return (
+                  <View key={pr.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#181C24', borderRadius: 10, padding: 10, marginBottom: 6, borderWidth: 1, borderColor: cantActual > 0 ? DORADO : '#2D3545' }}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{pr.nombre}</Text>
+                      <Text style={{ color: DORADO, fontWeight: '800', fontSize: 12 }}>S/ {Number(pr.precio || 0).toFixed(2)}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      {cantActual > 0 && (
+                        <TouchableOpacity
+                          onPress={() => setPosCarrito({ ...posCarrito, [pr.id]: Math.max(0, cantActual - 1) })}
+                          style={{ backgroundColor: '#7F1D1D', width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14 }}>-</Text>
+                        </TouchableOpacity>
+                      )}
+                      {cantActual > 0 && (
+                        <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 14, minWidth: 18, textAlign: 'center' }}>{cantActual}</Text>
+                      )}
+                      <TouchableOpacity
+                        onPress={() => setPosCarrito({ ...posCarrito, [pr.id]: cantActual + 1 })}
+                        style={{ backgroundColor: DORADO, width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Text style={{ color: '#000', fontWeight: '900', fontSize: 14 }}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })()}
 
       {sec === 'inicio' && (
         <View>
