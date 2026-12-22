@@ -609,15 +609,17 @@ const [modalInfo, setModalInfo] = useState(null);
                 apikey: SUPABASE_KEY,
                 Authorization: `Bearer ${SUPABASE_KEY}`
               },
-              body: JSON.stringify({
-                codigo: codigoGen,
+                            body: JSON.stringify({
+                numero_pedido: codigoGen,
                 sucursal_id: Number(sucursalTablet?.id || 1),
-                cliente_nombre: posCliente.trim() || (posModalidad === 'Mesa / Salón' ? `Mesa ${posMesa.trim() || 'Local'}` : 'Cliente Mostrador'),
-                direccion: dirLabel,
+                tipo_entrega: 'RECOJO',
+                direccion: `${dirLabel}${posCliente.trim() ? ` • Cliente: ${posCliente.trim()}` : ''}`,
                 metodo_pago: posMetodoPago,
+                subtotal: Number(totalPos.toFixed(2)),
                 total: Number(totalPos.toFixed(2)),
                 estado: 'En preparación',
-                creado_en: new Date().toISOString()
+                estado_rider: 'Sin asignar',
+                recibido_cliente: false
               })
             });
 
