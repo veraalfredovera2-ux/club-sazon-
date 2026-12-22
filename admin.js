@@ -92,13 +92,14 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [cajerosSucursal, setCajerosSucursal] = useState([]);
     const [nuevoCajero, setNuevoCajero] = useState({ nombre: '', usuario: '', password: '', turno_nombre: 'Turno Día', turno_horario: '8:00am a 2:00pm' });
   const [editandoCajeroId, setEditandoCajeroId] = useState(null);
-
   const [cierresHistorial, setCierresHistorial] = useState([]);
   const [verHistorialCierres, setVerHistorialCierres] = useState(false);
   const [sucursalFiltroCierres, setSucursalFiltroCierres] = useState('todas');
   const [cierreExpandidoId, setCierreExpandidoId] = useState(null);
     const [entregaRiderInput, setEntregaRiderInput] = useState({});
   const [ridersRendidosTurno, setRidersRendidosTurno] = useState({});
+  const [verRendicionRiders, setVerRendicionRiders] = useState(true);
+const [busqRiderCaja, setBusqRiderCaja] = useState('');
   
   const cargarCajerosYCierres = async () => {
     try {
@@ -2901,87 +2902,121 @@ const [modalInfo, setModalInfo] = useState(null);
                   );
                 })}
               </View>
-                {listaRidersTurno.length > 0 && (
-                  <View style={{ backgroundColor: '#181C24', borderWidth: 1.5, borderColor: '#3B82F6', borderRadius: 14, padding: 12, marginBottom: 12 }}>
-                    <Text style={{ color: '#60A5FA', fontSize: 12, fontWeight: '900', marginBottom: 4 }}>
-                      🛵 RENDICIÓN DE EFECTIVO DE MOTORIZADOS
-                    </Text>
-                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 10 }}>
-                      Registra cuánto efectivo entregó cada repartidor. Si entrega menos, el faltante se descuenta al motorizado (no a caja).
-                    </Text>
-                    {listaRidersTurno.map((rItem) => {
-                      const yaRendido = ridersRendidosTurno[rItem.key] !== undefined;
-                      const valIngresado = entregaRiderInput[rItem.key] ?? '';
-                      return (
-                        <View key={rItem.key} style={{ backgroundColor: '#12151C', borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: yaRendido ? '#16A34A' : '#2D3545' }}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                            <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>🛵 {rItem.nombre} ({rItem.pedidos} ped.)</Text>
-                            <Text style={{ color: DORADO, fontWeight: '900', fontSize: 13 }}>Debe: S/ {rItem.debe.toFixed(2)}</Text>
-                          </View>
-                          {yaRendido ? (
-                            <Text style={{ color: '#4ADE80', fontSize: 11, fontWeight: '800' }}>
-                              ✅ Entregó en caja: S/ {Number(ridersRendidosTurno[rItem.key]).toFixed(2)}
-                              {Number(ridersRendidosTurno[rItem.key]) < rItem.debe
-                                ? ` (Faltante S/ ${(rItem.debe - Number(ridersRendidosTurno[rItem.key])).toFixed(2)} descontado al motorizado)`
-                                : ' (Completo)'}
-                            </Text>
-                          ) : (
-                            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                              <TextInput
-                                style={[styles.campo, { flex: 1, marginBottom: 0 }]}
-                                placeholder={`Monto entregado (ej. ${rItem.debe.toFixed(2)})`}
-                                placeholderTextColor="#6B7280"
-                                keyboardType="decimal-pad"
-                                value={valIngresado}
-                                onChangeText={(t) => setEntregaRiderInput({ ...entregaRiderInput, [rItem.key]: t })}
-                              />
-                              <TouchableOpacity
-                                onPress={async () => {
-                                  if (valIngresado === '') return mostrarAviso('Aviso', 'Ingresa el monto entregado por el motorizado.');
-                                  const entregado = Number(valIngresado);
-                                  const faltanteRider = Number((rItem.debe - entregado).toFixed(2));
-                                  if (faltanteRider > 0) {
-                                    const nBusq = rItem.nombre.trim().toLowerCase();
-                                    const empRider = (personalLista || []).find(emp => {
-                                      const nEmp = String(emp.nombre || '').trim().toLowerCase();
-                                      return nEmp === nBusq || nEmp.includes(nBusq) || nBusq.includes(nEmp);
-                                    });
-                                    if (empRider) {
-                                      await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                                        body: JSON.stringify({
-                                          personal_id: empRider.id,
-                                          sucursal_id: Number(sucursalCierre),
-                                          fecha: fechaCierre,
-                                          tipo: 'adelanto',
-                                          monto: faltanteRider,
-                                          motivo: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
-                                        })
-                                      });
-                                      if (typeof cargarTablas === 'function') await cargarTablas();
-                                    }
-                                  }
-                                  setRidersRendidosTurno({ ...ridersRendidosTurno, [rItem.key]: entregado });
-                                  mostrarAviso(
-                                    'Entrega Registrada',
-                                    faltanteRider > 0
-                                      ? `Se sumaron S/ ${entregado.toFixed(2)} a la caja y se descontó automáticamente el faltante de S/ ${faltanteRider.toFixed(2)} al motorizado ${rItem.nombre}.`
-                                      : `Se sumaron S/ ${entregado.toFixed(2)} completos de ${rItem.nombre} a la caja.`
-                                  );
-                                }}
-                                style={{ backgroundColor: '#16A34A', paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10 }}
-                              >
-                                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>✅ REGISTRAR</Text>
-                              </TouchableOpacity>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
+                                {listaRidersTurno.length > 0 && (() => {
+                  const pendientesR = listaRidersTurno.filter(r => ridersRendidosTurno[r.key] === undefined);
+                  const totalPorRendir = pendientesR.reduce((acc, r) => acc + r.debe, 0);
+                  const listaOrdenada = [
+                    ...pendientesR,
+                    ...listaRidersTurno.filter(r => ridersRendidosTurno[r.key] !== undefined)
+                  ].filter(r => !busqRiderCaja.trim() || r.nombre.toLowerCase().includes(busqRiderCaja.trim().toLowerCase()));
 
+                  return (
+                    <View style={{ backgroundColor: '#181C24', borderWidth: 1.5, borderColor: pendientesR.length > 0 ? '#3B82F6' : '#16A34A', borderRadius: 14, padding: 12, marginBottom: 12 }}>
+                      <TouchableOpacity
+                        onPress={() => setVerRendicionRiders(!verRendicionRiders)}
+                        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                      >
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={{ color: pendientesR.length > 0 ? '#60A5FA' : '#4ADE80', fontSize: 12, fontWeight: '900' }}>
+                            🛵 RENDICIÓN MOTORIZADOS ({pendientesR.length} pend. / {listaRidersTurno.length})
+                          </Text>
+                          <Text style={{ color: DORADO, fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+                            Por cobrar en caja: S/ {totalPorRendir.toFixed(2)} • Toca para {verRendicionRiders ? 'ocultar' : 'desplegar'}
+                          </Text>
+                        </View>
+                        <Text style={{ color: DORADO, fontSize: 15, fontWeight: '900' }}>{verRendicionRiders ? '▲' : '▼'}</Text>
+                      </TouchableOpacity>
+
+                      {verRendicionRiders && (
+                        <View style={{ marginTop: 10 }}>
+                          {listaRidersTurno.length >= 2 && (
+                            <TextInput
+                              style={[styles.campo, { marginBottom: 8, paddingVertical: 8 }]}
+                              placeholder="🔍 Buscar motorizado por nombre..."
+                              placeholderTextColor="#6B7280"
+                              value={busqRiderCaja}
+                              onChangeText={setBusqRiderCaja}
+                            />
+                          )}
+
+                          {listaOrdenada.map((rItem) => {
+                            const yaRendido = ridersRendidosTurno[rItem.key] !== undefined;
+                            const valIngresado = entregaRiderInput[rItem.key] ?? '';
+                            return (
+                              <View key={rItem.key} style={{ backgroundColor: '#12151C', borderRadius: 10, padding: 9, marginBottom: 6, borderWidth: 1, borderColor: yaRendido ? '#16A34A' : '#2D3545' }}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: yaRendido ? 0 : 6 }}>
+                                  <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>
+                                    {yaRendido ? '✅' : '🛵'} {rItem.nombre} ({rItem.pedidos})
+                                  </Text>
+                                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>Debe: S/ {rItem.debe.toFixed(2)}</Text>
+                                </View>
+                                {yaRendido ? (
+                                  <Text style={{ color: '#4ADE80', fontSize: 11, fontWeight: '800', marginTop: 3 }}>
+                                    Entregó: S/ {Number(ridersRendidosTurno[rItem.key]).toFixed(2)}
+                                    {Number(ridersRendidosTurno[rItem.key]) < rItem.debe
+                                      ? ` • Faltante S/ ${(rItem.debe - Number(ridersRendidosTurno[rItem.key])).toFixed(2)} descontado al rider`
+                                      : ' • Completo'}
+                                  </Text>
+                                ) : (
+                                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                                    <TextInput
+                                      style={[styles.campo, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                                      placeholder={`Ej. ${rItem.debe.toFixed(2)}`}
+                                      placeholderTextColor="#6B7280"
+                                      keyboardType="decimal-pad"
+                                      value={valIngresado}
+                                      onChangeText={(t) => setEntregaRiderInput({ ...entregaRiderInput, [rItem.key]: t })}
+                                    />
+                                    <TouchableOpacity
+                                      onPress={async () => {
+                                        if (valIngresado === '') return mostrarAviso('Aviso', 'Ingresa el monto entregado por el motorizado.');
+                                        const entregado = Number(valIngresado);
+                                        const faltanteRider = Number((rItem.debe - entregado).toFixed(2));
+                                        if (faltanteRider > 0) {
+                                          const nBusq = rItem.nombre.trim().toLowerCase();
+                                          const empRider = (personalLista || []).find(emp => {
+                                            const nEmp = String(emp.nombre || '').trim().toLowerCase();
+                                            return nEmp === nBusq || nEmp.includes(nBusq) || nBusq.includes(nEmp);
+                                          });
+                                          if (empRider) {
+                                            await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
+                                              method: 'POST',
+                                              headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                                              body: JSON.stringify({
+                                                personal_id: empRider.id,
+                                                sucursal_id: Number(sucursalCierre),
+                                                fecha: fechaCierre,
+                                                tipo: 'adelanto',
+                                                monto: faltanteRider,
+                                                motivo: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
+                                              })
+                                            });
+                                            if (typeof cargarTablas === 'function') await cargarTablas();
+                                          }
+                                        }
+                                        setRidersRendidosTurno({ ...ridersRendidosTurno, [rItem.key]: entregado });
+                                        mostrarAviso(
+                                          'Entrega Registrada',
+                                          faltanteRider > 0
+                                            ? `Se sumaron S/ ${entregado.toFixed(2)} a caja y se descontó el faltante de S/ ${faltanteRider.toFixed(2)} al motorizado ${rItem.nombre}.`
+                                            : `Se sumaron S/ ${entregado.toFixed(2)} completos de ${rItem.nombre} a caja.`
+                                        );
+                                      }}
+                                      style={{ backgroundColor: '#16A34A', paddingHorizontal: 11, paddingVertical: 9, borderRadius: 9 }}
+                                    >
+                                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>✅ OK</Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                )}
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })()}
+                
               <TextInput
                 style={styles.campo}
                 value={fechaCierre}
@@ -3001,7 +3036,7 @@ const [modalInfo, setModalInfo] = useState(null);
               <TextInput
                 style={styles.campo}
                 keyboardType="numeric"
-                editable={!cierreGuardadoHoy}
+                editable={!cierreGuardadoHoy && !sucursalTablet}
                 value={montoInicial}
                 onChangeText={setMontoInicial}
               />
