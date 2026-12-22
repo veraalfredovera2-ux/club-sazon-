@@ -88,7 +88,9 @@ const [nuevaSucursal, setNuevaSucursal] = useState({ nombre: '', direccion: '', 
   const [cierreGuardadoHoy, setCierreGuardadoHoy] = useState(null);
   const [observacionesCierre, setObservacionesCierre] = useState('');
   const [cajerosSucursal, setCajerosSucursal] = useState([]);
-  const [nuevoCajero, setNuevoCajero] = useState({ nombre: '', usuario: '', password: '' });
+    const [nuevoCajero, setNuevoCajero] = useState({ nombre: '', usuario: '', password: '', turno_nombre: 'Turno Día', turno_horario: '8:00am a 2:00pm' });
+  const [editandoCajeroId, setEditandoCajeroId] = useState(null);
+
   const [cierresHistorial, setCierresHistorial] = useState([]);
   const [verHistorialCierres, setVerHistorialCierres] = useState(false);
   const [sucursalFiltroCierres, setSucursalFiltroCierres] = useState('todas');
@@ -497,14 +499,20 @@ const [modalInfo, setModalInfo] = useState(null);
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             
       <View style={styles.tarjeta}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.subtitulo} numberOfLines={2}>
-                {sucursalTablet ? `📟 RECEPCIÓN • ${sucursalTablet.nombre.toUpperCase()}` : 'ADMINISTRACIÓN'}
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.subtitulo} numberOfLines={2}>
+              {sucursalTablet ? `📟 RECEPCIÓN • ${sucursalTablet.nombre.toUpperCase()}` : 'ADMINISTRACIÓN'}
+            </Text>
+            <Text style={[styles.titulo, { marginBottom: 0 }]}>
+              {sucursalTablet ? (sucursalTablet.cajero_nombre || 'Pedidos del Local') : 'Panel Principal'}
+            </Text>
+            {sucursalTablet && (
+              <Text style={{ color: DORADO, fontSize: 12, fontWeight: '800', marginTop: 3 }}>
+                🕒 {sucursalTablet.turno_nombre || 'Turno Día'} • {sucursalTablet.turno_horario || '8:00am a 2:00pm'}
               </Text>
-              <Text style={[styles.titulo, { marginBottom: 0 }]}>
-                {sucursalTablet ? 'Pedidos del Local' : 'Panel Principal'}
-              </Text>
-            </View>
+            )}
+          </View>
+
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexShrink: 0 }}>
               <TouchableOpacity
                 onPress={() => { const next = !sonidoActivo; setSonidoActivo(next); if (next) reproducirTimbre(); }}
@@ -1078,7 +1086,7 @@ const [modalInfo, setModalInfo] = useState(null);
         const pActivos = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && !esConRider(p)));
         const pConRider = ordenarCola(pedidosFiltradosSuc.filter(p => p.estado !== 'Completado' && p.estado !== 'Cancelado' && esConRider(p)));
                 const ultimoCierreSuc = cierresHistorial.find(c =>
-          sucursalFiltroPed === 'todas' || String(c.sucursal_id) === String(sucursalFiltroPed)
+          sucursalFiltroPed === 'todas' || String(c.sucursal_id ) === String(sucursalFiltroPed)
         );
         const inicioTurnoTs = ultimoCierreSuc?.cerrado_en
           ? new Date(ultimoCierreSuc.cerrado_en).getTime()
@@ -2164,62 +2172,140 @@ const [modalInfo, setModalInfo] = useState(null);
     <TextInput style={styles.campo} placeholder="Número Yape de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.yape} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, yape: v })} />
     <TextInput style={styles.campo} placeholder="Número Plin de esta sede" placeholderTextColor="#6B7280" value={editandoSucursal.plin} onChangeText={v => setEditandoSucursal({ ...editandoSucursal, plin: v })} />
    <TextInput style={styles.campo} placeholder="PIN Tablet Recepción (ej. 1234)" placeholderTextColor="#6B7280" keyboardType="numeric" maxLength={6} value={editandoSucursal.pin_recepcion || ''} onChangeText={(v) => setEditandoSucursal({ ...editandoSucursal, pin_recepcion: v })} />
-                <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                              <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: DORADO, fontSize: 12, fontWeight: '900', marginBottom: 8 }}>
                   👤 CAJEROS DE ESTA SUCURSAL (TURNO TABLET)
                 </Text>
                 {cajerosSucursal.filter(c => String(c.sucursal_id) === String(sucursalDetalle.id)).map((c) => (
-                  <View key={c.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12151C', padding: 10, borderRadius: 8, marginBottom: 6 }}>
-                    <View>
-                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{c.nombre_cajero}</Text>
-                      <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Usuario: {c.usuario} • Clave: {c.password}</Text>
+                  <View key={c.id} style={{ backgroundColor: '#12151C', padding: 10, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: '#2D3545' }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flex: 1, paddingRight: 6 }}>
+                        <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>{c.nombre_cajero}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 11 }}>Usuario: {c.usuario} • Clave: {c.password}</Text>
+                        <Text style={{ color: DORADO, fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+                          🕒 {c.turno_nombre || 'Turno Día'} ({c.turno_horario || '8:00am a 2:00pm'})
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setEditandoCajeroId(c.id);
+                            setNuevoCajero({
+                              nombre: c.nombre_cajero,
+                              usuario: c.usuario,
+                              password: c.password,
+                              turno_nombre: c.turno_nombre || 'Turno Día',
+                              turno_horario: c.turno_horario || '8:00am a 2:00pm'
+                            });
+                          }}
+                          style={{ backgroundColor: '#1E293B', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: DORADO }}
+                        >
+                          <Text style={{ color: DORADO, fontWeight: '900', fontSize: 11 }}>Editar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={async () => {
+                            await fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal?id=eq.${c.id}`, {
+                              method: 'DELETE',
+                              headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+                            });
+                            await cargarCajerosYCierres();
+                          }}
+                          style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 }}
+                        >
+                          <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 11 }}>Eliminar</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                    <TouchableOpacity
-                      onPress={async () => {
-                        await fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal?id=eq.${c.id}`, {
-                          method: 'DELETE',
-                          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-                        });
-                        await cargarCajerosYCierres();
-                      }}
-                      style={{ backgroundColor: '#7F1D1D', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
-                    >
-                      <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 11 }}>Eliminar</Text>
-                    </TouchableOpacity>
                   </View>
                 ))}
+
+                <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginTop: 4, marginBottom: 6 }}>
+                  {editandoCajeroId ? '✏️ Editando cajero seleccionado:' : '➕ Nuevo cajero:'}
+                </Text>
                 <TextInput style={styles.campo} placeholder="Nombre del cajero (ej. María López)" placeholderTextColor="#6B7280" value={nuevoCajero.nombre} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, nombre: v })} />
                 <TextInput style={styles.campo} placeholder="Usuario único (ej. maria_lurin)" placeholderTextColor="#6B7280" autoCapitalize="none" value={nuevoCajero.usuario} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, usuario: v })} />
                 <TextInput style={styles.campo} placeholder="Contraseña de turno" placeholderTextColor="#6B7280" value={nuevoCajero.password} onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, password: v })} />
-                <TouchableOpacity
-                  onPress={async () => {
-                    if (!nuevoCajero.nombre.trim() || !nuevoCajero.usuario.trim() || !nuevoCajero.password.trim()) {
-                      return mostrarAviso('Faltan datos', 'Completa nombre, usuario y contraseña del cajero.');
-                    }
-                    const r = await fetch(`${SUPABASE_URL}/rest/v1/cajeros_sucursal`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                      body: JSON.stringify({
+
+                <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>Selecciona el turno:</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                  {[
+                    { label: '☀️ Turno Día', defHora: '8:00am a 2:00pm' },
+                    { label: '🌤️ Turno Tarde', defHora: '2:00pm a 8:00pm' },
+                    { label: '🌙 Turno Noche', defHora: '8:00pm a 12:00am' }
+                  ].map((tOp) => {
+                    const activoT = nuevoCajero.turno_nombre === tOp.label;
+                    return (
+                      <TouchableOpacity
+                        key={tOp.label}
+                        onPress={() => setNuevoCajero({ ...nuevoCajero, turno_nombre: tOp.label, turno_horario: tOp.defHora })}
+                        style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: activoT ? DORADO : '#12151C', borderWidth: 1, borderColor: activoT ? DORADO : '#334155' }}
+                      >
+                        <Text style={{ color: activoT ? '#000' : '#FFF', fontSize: 10, fontWeight: '900' }}>{tOp.label}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <TextInput
+                  style={styles.campo}
+                  placeholder="Horario del turno (ej. 8:00am a 2:00pm)"
+                  placeholderTextColor="#6B7280"
+                  value={nuevoCajero.turno_horario}
+                  onChangeText={(v) => setNuevoCajero({ ...nuevoCajero, turno_horario: v })}
+                />
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {editandoCajeroId && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditandoCajeroId(null);
+                        setNuevoCajero({ nombre: '', usuario: '', password: '', turno_nombre: 'Turno Día', turno_horario: '8:00am a 2:00pm' });
+                      }}
+                      style={{ flex: 1, backgroundColor: '#1F2937', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12 }}>Cancelar</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!nuevoCajero.nombre.trim() || !nuevoCajero.usuario.trim() || !nuevoCajero.password.trim()) {
+                        return mostrarAviso('Faltan datos', 'Completa nombre, usuario y contraseña del cajero.');
+                      }
+                      const payload = {
                         sucursal_id: sucursalDetalle.id,
                         nombre_cajero: nuevoCajero.nombre.trim(),
                         usuario: nuevoCajero.usuario.trim().toLowerCase(),
                         password: nuevoCajero.password.trim(),
+                        turno_nombre: nuevoCajero.turno_nombre || 'Turno Día',
+                        turno_horario: nuevoCajero.turno_horario.trim() || '8:00am a 2:00pm',
                         activo: true
-                      })
-                    });
-                    if (r.ok) {
-                      setNuevoCajero({ nombre: '', usuario: '', password: '' });
-                      await cargarCajerosYCierres();
-                      mostrarAviso('Cajero agregado', 'El cajero ya puede iniciar turno en la tablet.');
-                    } else {
-                      mostrarAviso('Error', 'Ese usuario ya existe o no se pudo guardar.');
-                    }
-                  }}
-                  style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO, borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
-                >
-                  <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>➕ AGREGAR CAJERO A ESTA SEDE</Text>
-                </TouchableOpacity>
+                      };
+                      const url = editandoCajeroId
+                        ? `${SUPABASE_URL}/rest/v1/cajeros_sucursal?id=eq.${editandoCajeroId}`
+                        : `${SUPABASE_URL}/rest/v1/cajeros_sucursal`;
+                      const r = await fetch(url, {
+                        method: editandoCajeroId ? 'PATCH' : 'POST',
+                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+                        body: JSON.stringify(payload)
+                      });
+                      if (r.ok) {
+                        setEditandoCajeroId(null);
+                        setNuevoCajero({ nombre: '', usuario: '', password: '', turno_nombre: 'Turno Día', turno_horario: '8:00am a 2:00pm' });
+                        await cargarCajerosYCierres();
+                        mostrarAviso('Listo', editandoCajeroId ? 'Turno y horario del cajero actualizados.' : 'Cajero agregado con su turno y horario.');
+                      } else {
+                        mostrarAviso('Error', 'Ese usuario ya existe o no se pudo guardar.');
+                      }
+                    }}
+                    style={{ flex: 2, backgroundColor: '#1E293B', borderWidth: 1, borderColor: DORADO, borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+                  >
+                    <Text style={{ color: DORADO, fontWeight: '900', fontSize: 12 }}>
+                      {editandoCajeroId ? '💾 GUARDAR CAMBIOS DEL CAJERO' : '➕ AGREGAR CAJERO A ESTA SEDE'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
+
 
                 <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#2D3545', borderRadius: 12, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
