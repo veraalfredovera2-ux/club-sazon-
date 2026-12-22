@@ -46,7 +46,7 @@ function IconoAdminGrid({ tipo }) {
   const [subTabPremios, setSubTabPremios] = useState('canjes');
   const [periodoCanje, setPeriodoCanje] = useState('hoy');
   const [periodoVenta, setPeriodoVenta] = useState('hoy');
-  const [periodosPro, setPeriodosPro] = useState('activos');
+  const [periodoPedido, setPeriodoPedido] = useState('activos');
   const [riders, setRiders] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [busqCli, setBusqCli] = useState('');
