@@ -2987,13 +2987,13 @@ const [modalInfo, setModalInfo] = useState(null);
                                           await fetch(`${SUPABASE_URL}/rest/v1/pedidos?id=in.(${rItem.idsPedidos.join(',')})`, {
                                             method: 'PATCH',
                                             headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-                                            body: JSON.stringify({ efectivo_rendido: true })
+                                            body: JSON.stringify({ efectivo_rendido: true, estado_rider: 'Liquidado' })
                                           });
                                         }
-                                        if (faltanteRider > 0) {
+                                                                                if (faltanteRider > 0) {
                                           const nBusq = rItem.nombre.trim().toLowerCase();
                                           const empRider = (personalLista || []).find(emp => {
-                                            const nEmp = String(emp.nombre || '').trim().toLowerCase();
+                                            const nEmp = String(emp.nombre_completo || emp.nombre || '').trim().toLowerCase();
                                             return nEmp === nBusq || nEmp.includes(nBusq) || nBusq.includes(nEmp);
                                           });
                                           if (empRider) {
@@ -3001,12 +3001,11 @@ const [modalInfo, setModalInfo] = useState(null);
                                               method: 'POST',
                                               headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
                                               body: JSON.stringify({
-                                                personal_id: empRider.id,
-                                                sucursal_id: Number(sucursalCierre),
+                                                trabajador_id: empRider.id,
                                                 fecha: fechaCierre,
-                                                tipo: 'adelanto',
+                                                tipo: 'ADELANTO',
                                                 monto: faltanteRider,
-                                                motivo: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
+                                                nota: `Faltante entrega efectivo rider (${rItem.nombre} • Cajero: ${sucursalTablet?.cajero_nombre || 'Admin'})`
                                               })
                                             });
                                           }
