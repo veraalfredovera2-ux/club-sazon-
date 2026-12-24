@@ -108,6 +108,9 @@ const [busqRiderCaja, setBusqRiderCaja] = useState('');
   const [posMetodoPago, setPosMetodoPago] = useState('Efectivo');
       const [posEnviando, setPosEnviando] = useState(false);
     const [productosPos, setProductosPos] = useState([]);
+      const [retirosJefeTurno, setRetirosJefeTurno] = useState([]);
+  const [retiroJefeMonto, setRetiroJefeMonto] = useState('');
+  const [retiroJefeMotivo, setRetiroJefeMotivo] = useState('');
     
   const cargarCajerosYCierres = async () => {
     try {
@@ -3018,9 +3021,9 @@ const [modalInfo, setModalInfo] = useState(null);
               .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').toLowerCase().includes('adelanto'))
               .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
-            const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
+                        const totalRetirosJefe = (retirosJefeTurno || []).reduce((acc, r) => acc + Number(r.monto || 0), 0);
+            const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf - totalRetirosJefe;
             const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
-
             const verificarArqueoParcial = () => {
               if (efectivoContado === '') return mostrarAviso('Arqueo Parcial', 'Ingresa primero el efectivo contado en caja para verificar el cuadre.');
               const estadoCuadre = diferencia === 0
@@ -3057,8 +3060,12 @@ const [modalInfo, setModalInfo] = useState(null);
               try {
                 const ahoraIso = new Date().toISOString();
                 const nombreCaj = sucursalTablet?.cajero_nombre || 'Administrador';
+                                const resumenRetirosJefe = (retirosJefeTurno || []).length > 0
+                  ? `[👑 Retiros/Consumo Jefe: -S/ ${totalRetirosJefe.toFixed(2)} (${retirosJefeTurno.map(x => `${x.motivo}: S/ ${Number(x.monto).toFixed(2)}`).join(', ')})]`
+                  : '';
                 const obsFinal = [
                   String(observacionesCierre || '').trim(),
+                  resumenRetirosJefe,
                   canceladosTurno > 0 ? `[⚠️ ${canceladosTurno} pedido(s) cancelado(s) en este turno]` : ''
                 ].filter(Boolean).join(' • ');
 
@@ -3072,7 +3079,7 @@ const [modalInfo, setModalInfo] = useState(null);
                     ventas_efectivo: vEfectivo,
                     ventas_yape_plin: vYapePlin,
                     ventas_tarjeta: vTarjeta,
-                    adelantos_efectivo: adelantosEf,
+                    adelantos_efectivo: Number((adelantosEf + totalRetirosJefe).toFixed(2)),
                     efectivo_esperado: esperado,
                     efectivo_real_contado: Number(efectivoContado),
                     diferencia,
@@ -3086,20 +3093,21 @@ const [modalInfo, setModalInfo] = useState(null);
                   if (diferencia < 0 && sucursalTablet?.cajero_nombre) {
                     const nomBusq = sucursalTablet.cajero_nombre.trim().toLowerCase();
                     const empMatch = (personalLista || []).find(emp => {
-                      const nEmp = String(emp.nombre || '').trim().toLowerCase();
+                      const nEmp = String(emp.nombre_completo || emp.nombre || '').trim().toLowerCase();
                       return nEmp === nomBusq || nEmp.includes(nomBusq) || nomBusq.includes(nEmp);
                     });
                     if (empMatch) {
-                      await fetch(`${SUPABASE_URL}/rest/v1/movs_personal`, {
+                      await fetch(`${SUPABASE_URL}/rest/v1/movimientos_personal`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
                         body: JSON.stringify({
-                          personal_id: empMatch.id,
+                          trabajador_id: empMatch.id,
                           sucursal_id: Number(sucursalCierre),
                           fecha: fechaCierre,
-                          tipo: 'adelanto',
+                          tipo: 'ADELANTO',
                           monto: Math.abs(diferencia),
-                          motivo: `Faltante cierre caja (${nombreCaj}): ${String(observacionesCierre || '').trim()}`
+                          nota: `Faltante cierre caja (${nombreCaj}): ${String(observacionesCierre || '').trim()}`,
+                          liquidado: false
                         })
                       });
                     }
@@ -3108,6 +3116,9 @@ const [modalInfo, setModalInfo] = useState(null);
                   setObservacionesCierre('');
                   setRidersRendidosTurno({});
                   setEntregaRiderInput({});
+                  setRetirosJefeTurno([]);
+                  setRetiroJefeMonto('');
+                  setRetiroJefeMotivo('');
                   await cargarCajerosYCierres();
                   if (typeof cargarTablas === 'function') await cargarTablas();
                   mostrarAviso(
@@ -3145,6 +3156,53 @@ const [modalInfo, setModalInfo] = useState(null);
                   );
                 })}
               </View>
+                <View style={{ backgroundColor: '#181C24', borderWidth: 1, borderColor: '#A855F7', borderRadius: 12, padding: 11, marginBottom: 12 }}>
+                  <Text style={{ color: '#D8B4FE', fontSize: 12, fontWeight: '900', marginBottom: 3 }}>
+                    👑 RETIRO DE EFECTIVO O PLATO DEL JEFE
+                  </Text>
+                  <Text style={{ color: '#9CA3AF', fontSize: 11, marginBottom: 8 }}>
+                    Registra si el jefe tomó dinero o un plato sin pagar. Se descuenta de la caja esperada para no afectar al cajero(a).
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+                    <TextInput
+                      style={[styles.campo, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                      placeholder="Monto S/ (ej. 10)"
+                      placeholderTextColor="#6B7280"
+                      keyboardType="decimal-pad"
+                      value={retiroJefeMonto}
+                      onChangeText={setRetiroJefeMonto}
+                    />
+                    <TextInput
+                      style={[styles.campo, { flex: 2, marginBottom: 0, paddingVertical: 8 }]}
+                      placeholder="Motivo (ej. Retiro jefe / Plato)"
+                      placeholderTextColor="#6B7280"
+                      value={retiroJefeMotivo}
+                      onChangeText={setRetiroJefeMotivo}
+                    />
+                    <TouchableOpacity
+                      onPress={() => {
+                        const m = Number(retiroJefeMonto);
+                        if (!m || m <= 0) return mostrarAviso('Aviso', 'Ingresa un monto válido.');
+                        const mot = retiroJefeMotivo.trim() || 'Retiro / Consumo Jefe';
+                        setRetirosJefeTurno([...retirosJefeTurno, { id: Date.now(), monto: m, motivo: mot }]);
+                        setRetiroJefeMonto('');
+                        setRetiroJefeMotivo('');
+                      }}
+                      style={{ backgroundColor: '#7E22CE', paddingHorizontal: 11, borderRadius: 9, justifyContent: 'center' }}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 11 }}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {(retirosJefeTurno || []).map((rj) => (
+                    <View key={rj.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12151C', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, marginTop: 4 }}>
+                      <Text style={{ color: '#E9D5FF', fontSize: 11, fontWeight: '800' }}>• {rj.motivo}: -S/ {Number(rj.monto).toFixed(2)}</Text>
+                      <TouchableOpacity onPress={() => setRetirosJefeTurno(retirosJefeTurno.filter(x => x.id !== rj.id))}>
+                        <Text style={{ color: '#FCA5A5', fontWeight: '900', fontSize: 11 }}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+
                                 {listaRidersTurno.length > 0 && (() => {
                   const pendientesR = listaRidersTurno.filter(r => ridersRendidosTurno[r.key] === undefined);
                   const totalPorRendir = pendientesR.reduce((acc, r) => acc + r.debe, 0);
