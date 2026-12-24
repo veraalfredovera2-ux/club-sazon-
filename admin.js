@@ -3017,11 +3017,20 @@ const [modalInfo, setModalInfo] = useState(null);
             );
             vEfectivo += efectivoRidersEntregado;
 
-            const adelantosEf = (movsPersonal || [])
-              .filter((m) => String(m.sucursal_id ?? '1') === String(sucursalCierre) && m.fecha === fechaCierre && (m.tipo || '').toLowerCase().includes('adelanto'))
+                        const adelantosEf = (movsPersonal || [])
+              .filter((m) => {
+                if (String(m.sucursal_id ?? '1') !== String(sucursalCierre)) return false;
+                if (m.fecha !== fechaCierre) return false;
+                if (!(m.tipo || '').toLowerCase().includes('adelanto')) return false;
+                const notaLow = String(m.nota || m.motivo || '').toLowerCase();
+                if (notaLow.includes('faltante cierre caja') || notaLow.includes('faltante entrega efectivo rider')) return false;
+                if (corteTurnoTs > 0 && m.creado_en && new Date(m.creado_en).getTime() <= corteTurnoTs) return false;
+                return true;
+              })
               .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
-                        const totalRetirosJefe = (retirosJefeTurno || []).reduce((acc, r) => acc + Number(r.monto || 0), 0);
+            const retiroJefePendienteInput = Number(retiroJefeMonto) > 0 ? Number(retiroJefeMonto) : 0;
+            const totalRetirosJefe = (retirosJefeTurno || []).reduce((acc, r) => acc + Number(r.monto || 0), 0) + retiroJefePendienteInput;
             const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf - totalRetirosJefe;
             const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
             const verificarArqueoParcial = () => {
@@ -3060,8 +3069,12 @@ const [modalInfo, setModalInfo] = useState(null);
               try {
                 const ahoraIso = new Date().toISOString();
                 const nombreCaj = sucursalTablet?.cajero_nombre || 'Administrador';
-                                const resumenRetirosJefe = (retirosJefeTurno || []).length > 0
-                  ? `[👑 Retiros/Consumo Jefe: -S/ ${totalRetirosJefe.toFixed(2)} (${retirosJefeTurno.map(x => `${x.motivo}: S/ ${Number(x.monto).toFixed(2)}`).join(', ')})]`
+                                                const listaRetirosFinal = [
+                  ...(retirosJefeTurno || []),
+                  ...(Number(retiroJefeMonto) > 0 ? [{ monto: Number(retiroJefeMonto), motivo: retiroJefeMotivo.trim() || 'Retiro / Consumo Jefe' }] : [])
+                ];
+                const resumenRetirosJefe = listaRetirosFinal.length > 0
+                  ? `[👑 Retiros/Consumo Jefe: -S/ ${totalRetirosJefe.toFixed(2)} (${listaRetirosFinal.map(x => `${x.motivo}: S/ ${Number(x.monto).toFixed(2)}`).join(', ')})]`
                   : '';
                 const obsFinal = [
                   String(observacionesCierre || '').trim(),
