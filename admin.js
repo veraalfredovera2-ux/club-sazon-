@@ -3007,7 +3007,7 @@ const [modalInfo, setModalInfo] = useState(null);
               }
             });
 
-                        const listaRidersTurno = Object.values(mapaRidersTurno);
+            const listaRidersTurno = Object.values(mapaRidersTurno);
             const efectivoRidersEntregado = listaRidersTurno.reduce(
               (acc, r) => acc + Number(ridersRendidosTurno[r.key] || 0),
               0
@@ -3019,6 +3019,7 @@ const [modalInfo, setModalInfo] = useState(null);
               .reduce((acc, m) => acc + Number(m.monto || 0), 0);
 
             const esperado = Number(montoInicial || 0) + vEfectivo - adelantosEf;
+            const diferencia = efectivoContado !== '' ? Number((Number(efectivoContado) - esperado).toFixed(2)) : 0;
 
             const verificarArqueoParcial = () => {
               if (efectivoContado === '') return mostrarAviso('Arqueo Parcial', 'Ingresa primero el efectivo contado en caja para verificar el cuadre.');
