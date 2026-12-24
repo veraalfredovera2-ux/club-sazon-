@@ -623,7 +623,7 @@ const [modalInfo, setModalInfo] = useState(null);
               })
             });
 
-            if (!rPed.ok) throw new Error('No se pudo registrar el pedido en cocina.');
+            if (!rPed.ok) { const errTxt = await rPed.text(); throw new Error(errTxt); }
             const creadoArr = await rPed.json();
             const pedId = Array.isArray(creadoArr) && creadoArr[0]?.id ? creadoArr[0].id : null;
 
